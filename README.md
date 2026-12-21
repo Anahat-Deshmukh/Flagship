@@ -2,7 +2,7 @@
 
 Feature flag and release management for engineering teams. Deploying an application can expose unfinished work to everyone. Flagship aims to let a server decide at request time whether to use a new path, then let its owner change that decision without another deploy.
 
-**Development status** — Foundation complete. Phase 2 is paused for [Code0 activity 1](docs/CODE0.md). The [checklist](CHECKLIST.md) tracks the remaining work.
+**Development status** — Phase 2 management APIs are integrated. Phase 3 is paused for [Code0 activity 2](docs/CODE0.md#2-deterministic-rollout-implementation--current-stop). The [checklist](CHECKLIST.md) tracks the remaining work.
 
 [![Flagship local configuration preview](docs/images/preview.png)](docs/images/preview.png)
 
@@ -12,13 +12,13 @@ Feature flag and release management for engineering teams. Deploying an applicat
 - Express health and MongoDB readiness endpoints, validated server configuration, request limits, CORS, Helmet and a reusable Mongoose connection.
 - Separate web, backend and server SDK workspaces with a lockfile, static checks, test runner configuration and GitHub Actions.
 
-Registration, session, profile, project and environment services and routes compile against a [storage contract](backend/src/contracts/management.ts). They are not mounted in the running app until the candidate's models and MongoDB adapter are ready.
+The [management API](docs/API.md) supports registration, login, display names, logout, owner-scoped projects, default and custom environments, and boolean flag creation, filtering, editing, archival and restoration. Per-environment settings support versioned edits and rollback. The API records flag and key changes and supports key issuance, rotation and revocation. See [the storage design](docs/DATABASE.md).
 
-Persistence, the management console, real evaluations, targeting, scoped keys, audit history, analytics, live storefront, seed and SDK client remain in development. No deployment or public repository exists for this workspace.
+The React preview remains browser-local. The management console, evaluation engine, targeting rules, key-based evaluation endpoints, analytics, live storefront, seed and SDK client are pending. Issued keys currently have no evaluation endpoint to call. No deployment or push has occurred.
 
 ## Run from a clone
 
-Use Node 24, npm 11 and either a dedicated local MongoDB or an isolated Atlas database. From the root with nvm installed, run the following on first setup.
+Use Node 24, npm 11 and a dedicated transaction-capable MongoDB replica set or an isolated Atlas database. From the root with nvm installed, run the following on first setup.
 
 ```sh
 nvm use
@@ -37,7 +37,15 @@ Put the generated secret in backend/.env. Never share it or commit it. The front
 | PORT        | 5050 by default to avoid macOS AirPlay on 5000                                      |
 | NODE_ENV    | development locally, production on Vercel, test only with separate TEST_MONGODB_URI |
 
-Run `npm run dev` for both workspaces. Open the [local preview](http://localhost:5173/#demo) or [setup and connectivity guide](http://localhost:5173/docs). For just the preview, `npm run dev -w frontend` works without a database. The guide can only report readiness with the API and MongoDB running.
+For a local replica set, install MongoDB Community Server with `mongod` on your PATH. Set the development URI in backend/.env using the mongodb scheme, loopback host 127.0.0.1, port 27941 and database name flagship_dev. This shell command prints the local value without changing your files.
+
+```sh
+printf '%s://%s/%s\n' mongodb 127.0.0.1:27941 flagship_dev
+```
+
+Run `npm run db:dev` in one terminal. This optional command starts one loopback-only development node with an ignored data directory at backend/.flagship.local. It has no authentication. Use it only for synthetic data on a trusted local machine. Stop it with Ctrl+C. The application will return 503 if the database cannot support transactions. Atlas users can skip this helper.
+
+In another terminal, run `npm run dev` for both workspaces. Open the [local preview](http://localhost:5173/#demo) or [setup and connectivity guide](http://localhost:5173/docs). For just the preview, `npm run dev -w frontend` works without a database. The guide can only report readiness with the API and MongoDB running.
 
 There is no seed command yet. The planned idempotent seed will operate only on a dedicated development database. Never point it at unrelated data.
 
@@ -47,8 +55,9 @@ There is no seed command yet. The planned idempotent seed will operate only on a
 flowchart LR
     Browser[React and Vite] -->|/api| HTTP[Express on Node]
     HTTP -->|readiness| DB[(MongoDB via Mongoose)]
-    HTTP -. planned .-> Services[Management and evaluation]
-    Services -.-> DB
+    HTTP --> Services[Management services]
+    Services --> DB
+    HTTP -. planned .-> Engine[Evaluation engine]
     SDK[Server SDK] -. planned .-> HTTP
 ```
 
@@ -84,7 +93,7 @@ One Vercel project keeps browser calls same-origin. The deployment plan uses a s
 
 ## Code0 experience
 
-All five candidate-led activities are pending. Start with the [schema and indexing handoff](docs/CODE0.md). Use [the experience log](CODE0_EXPERIENCE.md) to record the actual prompts, changes and results. This summary will be updated after each genuine handoff.
+The candidate used Code0 to draft the user, project, flag and audit models and document the initial indexing strategy. The review identified two important gaps in the draft. Embedded environments needed stable identifiers, and the project-wide unique key needed to support multiple environment configurations. Integration resolved both while retaining the original uniqueness rule. The candidate's actual prompt and the independent follow-up are preserved in [the activity log](CODE0_EXPERIENCE.md). Activity 2 is pending.
 
 ## Further work
 

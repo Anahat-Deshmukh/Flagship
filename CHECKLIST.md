@@ -13,15 +13,17 @@ Mark items only after verifying them. See [the plan](docs/PLAN.md) for acceptanc
 ## 2. Management
 
 - [x] Prepare registration, login, account, logout, project and environment operations and routes.
-- [ ] **Pause for Code0 1**. Candidate designs MongoDB schemas and reviews indexes.
-- [ ] Review, integrate and verify MongoDB-backed operations including default environments and ownership.
-- [ ] Implement flag lifecycle, versioned writes, environment configuration and key lifecycle.
+- [x] Code0 1 completed. The candidate supplied a schema and index review. See [the activity record](CODE0_EXPERIENCE.md).
+- [x] Review, integrate and verify MongoDB-backed operations including default environments and ownership.
+- [x] Implement flag lifecycle, versioned writes, environment configuration and key lifecycle.
 
 ## 3. Evaluation
 
-- [ ] **Pause for Code0 2**. Candidate implements deterministic rollout. Review and verify.
+- [x] Define the [typed evaluation and rollout interfaces](backend/src/engine/contracts.ts).
+- [ ] **Current stop — Code0 2**. Candidate implements deterministic rollout. Review and verify.
 - [ ] **Pause for Code0 3**. Candidate validates targeting and debugs edge cases. Review and verify.
-- [ ] Integrate engine, external endpoints, audit, rollback and bounded metrics.
+- [x] Integrate release audit and configuration rollback with the management API.
+- [ ] Integrate the engine, external endpoints and bounded metrics.
 - [ ] **Pause for Code0 4**. Candidate reviews API key authentication and isolation. Resolve findings and verify.
 
 ## 4. Web console

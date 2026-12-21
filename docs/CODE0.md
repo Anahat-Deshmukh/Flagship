@@ -2,7 +2,7 @@
 
 Use [Frigga Code0](https://marketplace.visualstudio.com/items?itemName=frigga.code0) yourself in VS Code. These are task specifications, not a record of prompts. Write your own prompt, review the suggested changes and edit the working tree. Do not share .env files, credentials, customer data or private URI values. For each checkpoint, fill the relevant section in [CODE0_EXPERIENCE.md](../CODE0_EXPERIENCE.md) with what actually happened. Leave unknown items pending. Tell Codex which files changed so it can review, integrate and verify before moving on.
 
-## 1. MongoDB schema design and indexing review — first stop
+## 1. MongoDB schema design and indexing review — complete
 
 **Problem.** A project has an owner, several environments and shared flag definitions. A release in one environment must leave the others untouched. Design how to store this in Mongoose and justify your indexes using real access patterns.
 
@@ -19,13 +19,17 @@ Use [Frigga Code0](https://marketplace.visualstudio.com/items?itemName=frigga.co
 
 **Handoff.** Leave changes in this workspace, fill entry 1 and report any unresolved trade-offs. Codex will inspect the design, implement the management store, check indexes on a disposable database, and exercise duplicate creation, owner isolation, stale edits and environment independence.
 
-## 2. Deterministic rollout implementation — after persistence
+## 2. Deterministic rollout implementation — current stop
 
 **Problem.** A returning user must keep their assignment as other users arrive. Increasing the rollout must retain every previously eligible user.
+
+**Starting point.** Read the [Rollout interface](../backend/src/engine/contracts.ts) and [evaluation order](API.md). The database-backed API already stores percentage settings to two decimal places. This activity only needs TypeScript and Node Crypto. No database, key, HTTP request or credentials are needed.
 
 **Contract.** Implement `bucketFor(flagKey: string, environmentId: string, userId: string): number` and `inRollout(bucket: number, percentage: number): boolean` in backend/src/engine/rollout.ts. Accept a stable environment ID, not its editable label. Document input encoding, hash choice and threshold rounding. Keep this module independent of time, network, Express and Mongoose.
 
 **Acceptance.** Use Node Crypto and unambiguous input boundaries. Results are integers in [0, 9999]. A bucket below percentage × 100 qualifies, with exact 0 and 100 boundaries. Support at most two decimal places. Reject invalid input predictably so the caller can fall back safely. Verify repeatability across restarts, delimiter-containing identifiers, monotonic growth and approximate distribution. Record actual sample vectors for later independent checks.
+
+**Handoff.** Leave the two exported functions in backend/src/engine/rollout.ts. Run `npm run typecheck -w backend` with Node 24. In entry 2 of [the activity log](../CODE0_EXPERIENCE.md), include the prompt you actually used, assistance received, your changes, exact commands, outcomes and any unresolved edge cases. Leave formal test-suite creation for activity 5. Report completion so Codex can review and verify before the targeting checkpoint.
 
 ## 3. Targeting validation and edge cases — after rollout review
 
