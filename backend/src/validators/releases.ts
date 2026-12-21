@@ -64,10 +64,23 @@ export const preview = z.strictObject({
   rollout: rollout.optional(),
   defaultValue: z.boolean().optional(),
 })
-const users = z
-  .array(userId)
-  .max(100)
-  .transform((ids) => [...new Set(ids)])
+const ids = z.array(userId).max(100)
+const users = ids.transform((values) => [...new Set(values)])
+
+// Read lean documents before Mongoose can cast values or fill missing fields on write.
+// Strip unrelated storage fields, but never silently discard unsupported rules.
+export const storedSettings = z.object({
+  version,
+  enabled: z.boolean(),
+  rollout: z.number().min(0).max(100), // History preserves legacy precision.
+  onValue: z.boolean(),
+  offValue: z.boolean(),
+  fallbackValue: z.boolean(),
+  allowlist: ids,
+  blocklist: ids,
+  rules: z.tuple([]).optional(),
+})
+
 export const configurationEdit = flagState
   .extend({
     enabled: z.boolean().optional(),

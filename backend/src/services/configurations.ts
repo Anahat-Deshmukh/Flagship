@@ -1,3 +1,4 @@
+import type { Types } from 'mongoose'
 import type { z } from 'zod'
 import { evaluate } from '../engine/evaluate.js'
 import { isRolloutPercentage } from '../engine/rollout.js'
@@ -12,13 +13,25 @@ import {
   writableEnvironment,
   type Scope,
 } from '../storage/scope.js'
-import { activeFlag, configView, stale } from './flags.js'
+import { activeFlag, configView, readConfig, readSettings, stale } from './flags.js'
 import type { configurationEdit, preview, rollback } from '../validators/releases.js'
 
 type Update = z.output<typeof configurationEdit> | z.output<typeof rollback>
 
-function findConfig(configs: Configuration[], id: string) {
-  const config = configs.find((c) => c.environment.equals(id))
+function forEnvironment(configs: Configuration[], id: Types.ObjectId) {
+  return Array.isArray(configs) ? configs.filter((c) => id.equals(c?.environment)) : []
+}
+
+function findConfig(configs: Configuration[], id: Types.ObjectId) {
+  const matches = forEnvironment(configs, id)
+  if (matches.length > 1) {
+    throw new ApiError(
+      409,
+      'DUPLICATE_CONFIGURATION',
+      'Multiple configurations for this environment.',
+    )
+  }
+  const [config] = matches
   if (!config) throw new ApiError(404, 'CONFIG_NOT_FOUND', 'Configuration not found.')
   return config
 }
@@ -34,10 +47,8 @@ export function configurations(getModels: GetModels) {
       const ctx = await readProject(getModels, scope)
       const env = environment(ctx, environmentId)
       const flag = await activeFlag(ctx, flagId)
-      const matches = Array.isArray(flag.configurations)
-        ? flag.configurations.filter((c) => env._id.equals(c?.environment))
-        : []
-      const saved = matches.length === 1 ? matches[0] : undefined
+      const matches = forEnvironment(flag.configurations, env._id)
+      const saved = matches.length === 1 && matches[0] ? readSettings(matches[0]) : null
       const decision = evaluate({
         flagKey: flag.key,
         environmentId: env._id.toHexString(),
@@ -45,7 +56,7 @@ export function configurations(getModels: GetModels) {
         userId: input.userId,
         defaultValue: input.defaultValue,
         rolloutOverride: input.rollout,
-        configuration: saved ? { rules: [], ...configView(saved) } : null,
+        configuration: saved ? { rules: [], ...saved } : null,
       })
       return { simulated: true, ...decision }
     },
@@ -60,7 +71,7 @@ export function configurations(getModels: GetModels) {
       const ctx = await readProject(getModels, scope)
       const env = environment(ctx, environmentId)
       const flag = await activeFlag(ctx, flagId)
-      const current = findConfig(flag.configurations, environmentId)
+      const current = findConfig(flag.configurations, env._id)
       const filter = { project: ctx.project._id, flag: flagId, 'snapshot.environment': env._id }
       const { FlagVersion } = ctx.models
       const [rows, total] = await Promise.all([
@@ -89,7 +100,7 @@ export function configurations(getModels: GetModels) {
         const { project, models, session } = ctx
         const env = writableEnvironment(ctx, environmentId, update.confirmProduction)
         const flag = await activeFlag(ctx, flagId, session)
-        const before = findConfig(flag.configurations, environmentId)
+        const before = readConfig(findConfig(flag.configurations, env._id))
         if (before.version !== update.version) throw stale()
         const parent = { project: project._id, flag: flag._id }
         let after: Configuration
@@ -102,7 +113,7 @@ export function configurations(getModels: GetModels) {
             .session(session)
             .lean()
           if (!previous) throw new ApiError(404, 'VERSION_NOT_FOUND', 'Version not found.')
-          after = { ...previous.snapshot, version: before.version + 1 }
+          after = { ...readConfig(previous.snapshot), version: before.version + 1 }
         } else {
           const { enabled, rollout, onValue, offValue, fallbackValue, allowlist, blocklist } =
             update
@@ -126,6 +137,7 @@ export function configurations(getModels: GetModels) {
             'This version has invalid rollout precision. Supply a corrected percentage in a new edit.',
           )
         }
+        const nextView = configView(after)
         const result = await models.Flag.updateOne(
           {
             _id: flagId,
@@ -147,9 +159,9 @@ export function configurations(getModels: GetModels) {
           environmentId: env._id,
           resource: flagId,
           before: configView(before),
-          after: configView(after),
+          after: nextView,
         })
-        return configView(after)
+        return nextView
       })
     },
   }

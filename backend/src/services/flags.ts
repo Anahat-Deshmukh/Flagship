@@ -1,3 +1,4 @@
+import { Types } from 'mongoose'
 import type { z } from 'zod'
 import type { FlagDocument } from '../models/flag.js'
 import type { Configuration } from '../models/configuration.js'
@@ -14,21 +15,36 @@ import {
   type ReadContext,
   type WriteContext,
 } from '../storage/scope.js'
-import type * as input from '../validators/releases.js'
+import * as input from '../validators/releases.js'
 
 function metadata(flag: FlagDocument) {
   const { key, name, description, tags, archived, version } = flag
   return { key, name, description, tags, archived, version }
 }
 
-export function configView({ environment, ...fields }: Configuration) {
+export function readSettings(config: Configuration) {
+  const fields = input.storedSettings.safeParse(config)
+  return fields.success && config.environment instanceof Types.ObjectId ? fields.data : null
+}
+
+export function readConfig(config: Configuration): Configuration {
+  const fields = readSettings(config)
+  if (!fields)
+    throw new ApiError(409, 'INVALID_CONFIGURATION', 'Stored configuration needs repair.')
+  return { environment: config.environment, ...fields }
+}
+
+export function configView(config: Configuration) {
+  const { environment, ...fields } = readConfig(config)
   return { ...fields, environmentId: environment.toString() }
 }
 
 function view(flag: FlagDocument, environmentId?: string) {
   const { createdAt, updatedAt, configurations } = flag
   const settings = environmentId
-    ? configurations.filter((c) => c.environment.equals(environmentId))
+    ? configurations.filter(
+        (c) => c?.environment instanceof Types.ObjectId && c.environment.equals(environmentId),
+      )
     : configurations
   return {
     id: flag._id.toString(),

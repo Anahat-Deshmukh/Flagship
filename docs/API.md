@@ -69,6 +69,8 @@ Each configuration has its own version independent of metadata. For example, sen
 
 Rollout accepts 0 through 100 with at most two decimal places. Other editable fields are onValue, offValue, fallbackValue and blocklist. Attribute rules are pending. A stale version returns 409. Reload the current state before retrying. An edit that retains a legacy percentage with excessive precision returns 409 INVALID_ROLLOUT. Supply a valid percentage in a new edit. History preserves the original value and rejects attempts to activate it again.
 
+History, edits and rollback require one current configuration per flag and environment. A missing configuration returns 404. Multiple matches return 409 `DUPLICATE_CONFIGURATION`. A malformed stored configuration or snapshot can cause a management read or write to return 409 `INVALID_CONFIGURATION`. These conflicts require data repair. Retrying the same write will leave the flag unchanged. Preview uses the caller's fallback for missing, ambiguous or invalid settings.
+
 ## Preview a rollout
 
 Send a session-authenticated POST to `/api/manage/projects/{projectId}/flags/{flagId}/environments/{environmentId}/preview` with the same origin, JSON and header requirements as other management requests.
