@@ -1,0 +1,81 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Flagship API",
+    "version": "0.1.0",
+    "description": "Currently mounted infrastructure endpoints."
+  },
+  "paths": {
+    "/api/health": {
+      "get": {
+        "summary": "Check process health",
+        "responses": {
+          "200": {
+            "description": "API reachable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["status"],
+                  "properties": { "status": { "type": "string", "enum": ["ok"] } }
+                }
+              }
+            }
+          },
+          "429": { "$ref": "#/components/responses/Limit" }
+        }
+      }
+    },
+    "/api/ready": {
+      "get": {
+        "summary": "Check MongoDB connectivity",
+        "responses": {
+          "200": {
+            "description": "MongoDB ping succeeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["status"],
+                  "properties": { "status": { "type": "string", "enum": ["ready"] } }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          },
+          "429": { "$ref": "#/components/responses/Limit" }
+        }
+      }
+    }
+  },
+  "components": {
+    "responses": {
+      "Limit": {
+        "description": "Too many requests",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message"],
+            "properties": {
+              "code": { "type": "string" },
+              "message": { "type": "string" },
+              "fields": { "type": "array", "items": { "type": "string" } }
+            }
+          }
+        }
+      }
+    }
+  }
+}

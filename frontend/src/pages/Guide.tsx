@@ -1,0 +1,73 @@
+import { ArrowLeft, RefreshCw } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
+import { Button } from '@/components/ui/button'
+
+async function probe(signal: AbortSignal) {
+  const response = await fetch('/api/ready', { signal, cache: 'no-store' })
+  if (response.status === 503) throw new Error('Database unavailable')
+  if (!response.ok || (await response.json()).status !== 'ready')
+    throw new Error('Readiness check failed')
+  return true
+}
+
+export default function Guide() {
+  const status = useQuery({ queryKey: ['ready'], queryFn: ({ signal }) => probe(signal) })
+  return (
+    <main className="wrap">
+      <article className="guide mx-auto max-w-2xl py-14">
+        <Link className="navlink inline-flex items-center gap-2 text-sm" to="/">
+          <ArrowLeft size={15} /> Overview
+        </Link>
+        <h1 className="mt-7 mb-5 text-4xl font-semibold tracking-tight">Get started</h1>
+        <p>
+          Try the{' '}
+          <a href="/#demo" className="text-blue-400 underline">
+            local flag preview
+          </a>{' '}
+          or run the development stack from a clone. This build includes the preview and database
+          connectivity. Persistent account and flag operations are pending the schema checkpoint.
+        </p>
+        <h2>1. Install the workspaces</h2>
+        <p>
+          Use Node.js 24 and npm in the repository root. Copy the environment example only on first
+          setup.
+        </p>
+        <pre>npm ci{'\n'}cp -n backend/.env.example backend/.env</pre>
+        <h2>2. Configure the API</h2>
+        <p>
+          In backend/.env, set MONGODB_URI for a dedicated Flagship database. Generate a random
+          JWT_SECRET locally and keep it private. Leave CLIENT_URL set to http://localhost:5173 for
+          development.
+        </p>
+        <pre>openssl rand -hex 48</pre>
+        <h2>3. Start and verify</h2>
+        <pre>npm run dev</pre>
+        <p>
+          Open the local site at http://localhost:5173. The check below requests /api/ready through
+          the web server and waits for a MongoDB ping.
+        </p>
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border p-4 text-sm">
+          <span role="status">
+            {status.isFetching
+              ? 'Checking database…'
+              : status.isSuccess
+                ? 'API and MongoDB connected'
+                : status.error?.message === 'Database unavailable'
+                  ? 'Database unavailable'
+                  : 'Could not reach the readiness endpoint'}
+          </span>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={status.isFetching}
+            onClick={() => void status.refetch()}
+          >
+            <RefreshCw />
+            Check again
+          </Button>
+        </div>
+      </article>
+    </main>
+  )
+}
