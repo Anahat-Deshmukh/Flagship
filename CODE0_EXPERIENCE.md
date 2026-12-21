@@ -170,6 +170,8 @@ The original rollout implementation, prompt and session evidence are preserved i
 
 ## 3. Targeting rule validation and edge-case debugging
 
+**Status at the first review of `711ed0f`** — Implementation pending. Code0 had submitted a plan for approval. It identified two cases to verify. A missing attribute must never satisfy `notEquals`, and a first match returning `false` must stop the search. The working tree was clean and contained no `backend/src/engine/targeting.ts`. The [independent baseline checks](TESTING.md#before-activity-3-integration) cover the existing evaluator only.
+
 | Field                             | Record  |
 | --------------------------------- | ------- |
 | Development activity              | Pending |

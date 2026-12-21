@@ -90,3 +90,12 @@ The incoming implementation and recorded session are preserved in `1bdd42e`. The
 ### Repository commands
 
 The clean root install with `npm ci`, `npm run typecheck -w backend`, `npm run typecheck`, `npm run lint`, `npm run format:check` and `npm run build` passed. Both `npm test` and `npm run test:e2e` exited 1 because no test files were found. The formal suites remain reserved for Code0 activity 5. No browser UI was changed in this review.
+
+## Before Activity 3 integration
+
+On 21 December 2026 the checkout at `711ed0f` contained the targeting interface only. Code0 had submitted a plan for approval. No parser or matcher was available for independent review. These one-off checks used the compiled evaluator and request validators with synthetic data on Node 24.6.0.
+
+- Five decisions with inverted on and off values confirmed disabled, blocklist and allowlist precedence, case-sensitive user IDs and the 0% and 100% rollout boundaries.
+- All 18 fallback checks returned the expected default and null version and bucket. The six inputs were missing settings, a nonempty rule list, null rules, excess rollout precision, a blank allowlist ID and a numeric blocklist ID. Each was tried with a 100% override and a caller default of true, false or omitted.
+- The existing validators accepted a user-only preview and an enabled-state edit. They rejected preview attributes and a rules edit. The nonempty-rule fallback above records the behavior to revisit when targeting is integrated.
+- The clean root install, backend and workspace type checks, lint, formatting, workspace build and `git diff --check` passed. Vitest and Playwright each exited 1 because they found no test files.
