@@ -1,6 +1,7 @@
 import { Router, type Response } from 'express'
 import { currentAccount } from '../middleware/session.js'
 import type { GetModels } from '../models/index.js'
+import { overview } from '../services/evaluation.js'
 import { apiKeys } from '../services/api-keys.js'
 import { listAudit } from '../services/audit.js'
 import { configurations } from '../services/configurations.js'
@@ -72,6 +73,10 @@ export function releaseRoutes(models: GetModels) {
     })
   })
 
+  router.get('/environments/:environmentId/overview', async (req, res) => {
+    const ids = input.keyParams.parse(req.params)
+    res.json(await overview(models, scope(res, ids), ids.environmentId))
+  })
   const keyPath = '/environments/:environmentId/keys'
   router.get(keyPath, async (req, res) => {
     const ids = input.keyParams.parse(req.params)

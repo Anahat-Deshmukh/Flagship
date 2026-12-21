@@ -8,6 +8,7 @@ import ts from 'typescript-eslint'
 export default defineConfig(
   globalIgnores(['**/dist/**', '**/coverage/**', '**/playwright-report/**', '**/test-results/**']),
   js.configs.recommended,
+  { files: ['scripts/*.mjs'], languageOptions: { globals: globals.node } },
   ts.configs.recommended,
   {
     files: ['frontend/src/**/*.{ts,tsx}'],

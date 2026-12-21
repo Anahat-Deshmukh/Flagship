@@ -14,6 +14,7 @@ import {
 
 interface KeyRecord {
   _id: Types.ObjectId
+  demo?: boolean
   name: string
   prefix: string
   environment: Types.ObjectId
@@ -26,6 +27,7 @@ function summary(row: KeyRecord) {
   return {
     id: row._id.toString(),
     name: row.name,
+    demo: row.demo,
     prefix: row.prefix,
     environmentId: row.environment.toString(),
     createdAt: row.createdAt,
@@ -105,6 +107,8 @@ export function apiKeys(getModels: GetModels) {
           { session: ctx.session, returnDocument: 'before' },
         ).lean()
         if (!previous) throw new ApiError(404, 'KEY_NOT_FOUND', 'Active key not found.')
+        if (action === 'rotate' && previous.demo)
+          throw new ApiError(409, 'DEMO_KEY', 'Reconnect the shop from the demo page.')
         if (action === 'rotate') return issue(ctx, env._id, previous.name, previous)
         const before = summary(previous)
         await record(ctx, {

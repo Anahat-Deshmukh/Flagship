@@ -12,7 +12,7 @@ function validDatabase(uri: string, isTest: boolean) {
       url.hash
     )
       return false
-    if (!isTest) return true
+    if (!isTest) return /^flagship(?:[_-][\w-]+)?$/i.test(name) && !/^flagship_test_/i.test(name)
     return (
       url.protocol === 'mongodb:' &&
       ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname) &&

@@ -13,9 +13,10 @@ function accountView(user: Omit<UserDocument, 'passwordHash'>): Account {
   }
 }
 
-function projectView(row: ProjectDocument): Project {
+export function projectView(row: ProjectDocument): Project {
   return {
     id: row._id.toString(),
+    demo: row.demo,
     name: row.name,
     description: row.description,
     version: row.version,

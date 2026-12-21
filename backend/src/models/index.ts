@@ -1,4 +1,5 @@
 import type { Connection } from 'mongoose'
+import { metricSchema, securitySchema } from './operations.js'
 import { apiKeySchema } from './api-key.js'
 import { auditSchema } from './audit.js'
 import { versionSchema } from './configuration.js'
@@ -14,6 +15,8 @@ export async function initializeModels(connection: Connection) {
     Flag: connection.model<FlagDocument, FlagModel>('Flag', flagSchema),
     FlagVersion: connection.model('FlagVersion', versionSchema),
     ApiKey: connection.model('ApiKey', apiKeySchema),
+    Metric: connection.model('Metric', metricSchema),
+    Security: connection.model('Security', securitySchema),
     Audit: connection.model('Audit', auditSchema),
   }
   await Promise.all(Object.values(models).map((model) => model.init()))

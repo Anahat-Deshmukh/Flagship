@@ -1,6 +1,6 @@
 import type { Types } from 'mongoose'
 import type { z } from 'zod'
-import { evaluate } from '../engine/evaluate.js'
+import { prepare } from '../engine/evaluate.js'
 import { isRolloutPercentage } from '../engine/rollout.js'
 import type { Configuration } from '../models/configuration.js'
 import type { GetModels } from '../models/index.js'
@@ -49,16 +49,35 @@ export function configurations(getModels: GetModels) {
       const flag = await activeFlag(ctx, flagId)
       const matches = forEnvironment(flag.configurations, env._id)
       const saved = matches.length === 1 && matches[0] ? readSettings(matches[0]) : null
-      const decision = evaluate({
+      const run = prepare({
         flagKey: flag.key,
         environmentId: env._id.toHexString(),
         environment: env.key,
         userId: input.userId,
         defaultValue: input.defaultValue,
         rolloutOverride: input.rollout,
-        configuration: saved ? { rules: [], ...saved } : null,
+        attributes: input.attributes,
+        configuration: saved,
       })
-      return { simulated: true, ...decision }
+      const decision = run(input.userId)
+      if (!input.sampleSize) return { simulated: true, ...decision }
+      const buckets = Array.from({ length: 20 }, (_, i) => ({
+        start: i * 500,
+        enabled: 0,
+        disabled: 0,
+      }))
+      let enabled = 0
+      for (let i = 0; i < input.sampleSize; i++) {
+        const sample = run('sample-' + i)
+        if (sample.enabled) enabled++
+        if (sample.bucket !== null)
+          buckets[Math.floor(sample.bucket / 500)]![sample.enabled ? 'enabled' : 'disabled']++
+      }
+      return {
+        simulated: true,
+        ...decision,
+        distribution: { total: input.sampleSize, enabled, buckets },
+      }
     },
 
     async history(
@@ -127,6 +146,7 @@ export function configurations(getModels: GetModels) {
             fallbackValue: fallbackValue ?? before.fallbackValue,
             allowlist: allowlist ?? before.allowlist,
             blocklist: blocklist ?? before.blocklist,
+            rules: update.rules ?? before.rules,
           }
         }
 

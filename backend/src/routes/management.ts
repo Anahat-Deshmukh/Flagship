@@ -1,7 +1,9 @@
+import { z } from 'zod'
+import { createDemo, reconnect, storefront } from '../services/demo.js'
 import { Router } from 'express'
 import type { Env } from '../config/env.js'
 import type { ManagementStore } from '../contracts/management.js'
-import { limitRequests, protectWrites } from '../middleware/security.js'
+import { limitAuthentication, protectWrites } from '../middleware/security.js'
 import { currentAccount, sessions } from '../middleware/session.js'
 import { accounts } from '../services/accounts.js'
 import * as input from '../validators/management.js'
@@ -12,8 +14,8 @@ import { projectRoutes } from './projects.js'
 export function managementRoutes(env: Env, store: ManagementStore, models: GetModels) {
   const router = Router()
   const service = accounts(store)
-  const session = sessions(env, service.current)
-  const authLimit = limitRequests(15, 15 * 60_000)
+  const session = sessions(env, service.current, models)
+  const authLimit = limitAuthentication(models, env.JWT_SECRET)
 
   router.use(protectWrites(env.CLIENT_URL))
 
@@ -27,8 +29,8 @@ export function managementRoutes(env: Env, store: ManagementStore, models: GetMo
     session.start(res, account.id)
     res.json({ account })
   })
-  router.post('/auth/logout', (_req, res) => {
-    session.end(res)
+  router.post('/auth/logout', async (req, res) => {
+    await session.logout(req.headers.cookie, res)
     res.status(204).end()
   })
 
@@ -40,6 +42,30 @@ export function managementRoutes(env: Env, store: ManagementStore, models: GetMo
     res.json({ account: await service.rename(currentAccount(res).id, name) })
   })
   const projects = projectRoutes(store)
+  projects.post('/demo', async (req, res) => {
+    z.strictObject({}).parse(req.body)
+    res.json({ project: await createDemo(models, currentAccount(res).id, env.JWT_SECRET) })
+  })
+  projects.post('/:projectId/demo', async (req, res) => {
+    const { shopper } = z.strictObject({ shopper: z.enum(['mia', 'theo', 'june']) }).parse(req.body)
+    res.json(
+      await storefront(
+        models,
+        { ownerId: currentAccount(res).id, ...input.projectParams.parse(req.params) },
+        env,
+        shopper,
+      ),
+    )
+  })
+  projects.post('/:projectId/demo/connect', async (req, res) => {
+    z.strictObject({}).parse(req.body)
+    await reconnect(
+      models,
+      { ownerId: currentAccount(res).id, ...input.projectParams.parse(req.params) },
+      env.JWT_SECRET,
+    )
+    res.status(204).end()
+  })
   projects.use('/:projectId', releaseRoutes(models))
   router.use('/projects', session.requireAccount, projects)
   return router

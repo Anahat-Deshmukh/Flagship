@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { isRolloutPercentage } from '../engine/rollout.js'
+import { rules, attributes } from '../engine/targeting.js'
 import { objectId, pagination, projectParams } from './management.js'
 
 export const flagParams = projectParams.extend({ flagId: objectId })
@@ -54,13 +55,15 @@ export const flagEdit = metadata
 export const confirmation = z.strictObject({ confirmProduction: z.boolean().optional() })
 export const flagState = confirmation.extend({ version })
 // Preserve the exact user ID used in bucketing. Reject whitespace-only input without trimming it.
-const userId = z
+export const userId = z
   .string()
   .max(128)
   .refine((id) => id.trim().length > 0)
 const rollout = z.number().refine(isRolloutPercentage)
 export const preview = z.strictObject({
   userId,
+  attributes: attributes.optional(),
+  sampleSize: z.union([z.literal(100), z.literal(1000), z.literal(10000)]).optional(),
   rollout: rollout.optional(),
   defaultValue: z.boolean().optional(),
 })
@@ -68,7 +71,7 @@ const ids = z.array(userId).max(100)
 const users = ids.transform((values) => [...new Set(values)])
 
 // Read lean documents before Mongoose can cast values or fill missing fields on write.
-// Strip unrelated storage fields, but never silently discard unsupported rules.
+// Only a missing rules field gets the legacy empty default.
 export const storedSettings = z.object({
   version,
   enabled: z.boolean(),
@@ -78,7 +81,7 @@ export const storedSettings = z.object({
   fallbackValue: z.boolean(),
   allowlist: ids,
   blocklist: ids,
-  rules: z.tuple([]).optional(),
+  rules: rules.default([]),
 })
 
 export const configurationEdit = flagState
@@ -90,6 +93,7 @@ export const configurationEdit = flagState
     fallbackValue: z.boolean().optional(),
     allowlist: users.optional(),
     blocklist: users.optional(),
+    rules: rules.optional(),
   })
   .refine((input) => Object.keys(input).some((k) => k !== 'version' && k !== 'confirmProduction'))
 export const rollback = flagState.extend({ targetVersion: version })

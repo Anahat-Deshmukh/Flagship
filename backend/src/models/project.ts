@@ -14,6 +14,7 @@ export interface ProjectDocument {
   description: string
   owner: Types.ObjectId
   version: number
+  demo?: boolean
   releaseRevision: number
   archived: boolean
   environments: EnvironmentDocument[]
@@ -57,6 +58,7 @@ export const projectSchema = new mongoose.Schema<ProjectDocument, ProjectModel>(
     owner: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     version: { type: Number, required: true, default: 1, min: 1 },
     archived: { type: Boolean, required: true, default: false },
+    demo: { type: Boolean, immutable: true },
     releaseRevision: { type: Number, default: 0 },
     environments: {
       type: [environmentSchema],
@@ -67,6 +69,10 @@ export const projectSchema = new mongoose.Schema<ProjectDocument, ProjectModel>(
   { timestamps: { createdAt: 'createdAt', updatedAt: 'updatedAt' } },
 )
 
+projectSchema.index(
+  { owner: 1, demo: 1 },
+  { unique: true, partialFilterExpression: { demo: true, archived: false } },
+)
 projectSchema.index({ owner: 1, archived: 1, createdAt: -1, _id: -1 })
 
 projectSchema.statics.listActive = async function (this: ProjectModel, ownerId, page, limit) {

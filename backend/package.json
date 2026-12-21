@@ -7,6 +7,7 @@
     "node": "24.x"
   },
   "scripts": {
+    "seed": "tsx scripts/seed.ts",
     "db:dev": "tsx scripts/dev-database.ts",
     "dev": "tsx watch src/local.ts",
     "start": "node dist/local.js",
@@ -14,6 +15,7 @@
     "build": "tsc"
   },
   "dependencies": {
+    "@flagship/sdk": "^0.1.0",
     "bcrypt": "^6.0.0",
     "cookie": "^1.0.2",
     "cors": "^2.8.5",
@@ -26,7 +28,6 @@
     "zod": "^4.1.12"
   },
   "devDependencies": {
-    "@flagship/sdk": "^0.1.0",
     "@types/bcrypt": "^6.0.0",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.5",

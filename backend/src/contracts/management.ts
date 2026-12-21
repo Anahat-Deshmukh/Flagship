@@ -15,6 +15,7 @@ export interface Environment {
 }
 
 export interface Project {
+  demo?: boolean
   id: string
   name: string
   description: string

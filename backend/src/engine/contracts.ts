@@ -6,14 +6,13 @@ export interface Rollout {
   inRollout(bucket: number, percentage: number): boolean
 }
 
-// Implementation and the concrete Rule type are reserved for Code0 activity 3.
+// Rule parsing and matching are independent of persistence.
 export interface Targeting<Rule extends { value: boolean }> {
   parseRules(input: unknown): Rule[]
   matches(rule: Rule, attributes: Attributes): boolean
 }
 
 // The evaluator receives a resolved environment and ordinary data, never a database document.
-// Rule validation and matching are reserved for Code0 activity 3.
 export interface EvaluationInput<Rule> extends EvaluationContext {
   flagKey: string
   environmentId: string

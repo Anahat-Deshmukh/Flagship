@@ -6,6 +6,7 @@ import type { Database } from './config/database.js'
 import { managementStore } from './storage/management.js'
 import { ApiError, handleError } from './middleware/errors.js'
 import { limitRequests } from './middleware/security.js'
+import { evaluationRoutes } from './routes/evaluation.js'
 import { managementRoutes } from './routes/management.js'
 
 export function createApp(env: Env, database: Database) {
@@ -39,6 +40,7 @@ export function createApp(env: Env, database: Database) {
     res.json({ status: 'ready' })
   })
 
+  app.use('/api/v1/evaluate', evaluationRoutes(database.models))
   app.use('/api/manage', managementRoutes(env, managementStore(database.models), database.models))
 
   app.use(() => {
