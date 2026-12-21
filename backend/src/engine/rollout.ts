@@ -19,19 +19,29 @@ export const bucketFor: Rollout['bucketFor'] = (flagKey, environmentId, userId) 
   return Number(digest.readBigUInt64BE(0) % BigInt(BUCKET_COUNT))
 }
 
+function thresholdFor(percentage: number): number | null {
+  if (!Number.isFinite(percentage) || percentage < 0 || percentage > 100) {
+    return null
+  }
+
+  // Round away floating-point noise (e.g. 0.29 * 100), then reject any loss of precision.
+  const threshold = Math.round(percentage * BUCKETS_PER_PERCENT)
+  return threshold / BUCKETS_PER_PERCENT === percentage ? threshold : null
+}
+
+/** Keep accepted percentages identical at the HTTP, persistence and evaluation boundaries. */
+export function isRolloutPercentage(percentage: number) {
+  return thresholdFor(percentage) !== null
+}
+
 /** Invalid input throws so the evaluator can use its fallback instead of choosing the off value. */
 export const inRollout: Rollout['inRollout'] = (bucket, percentage) => {
   if (!Number.isInteger(bucket) || bucket < 0 || bucket >= BUCKET_COUNT) {
     throw new RangeError('Rollout bucket must be an integer from 0 to 9999')
   }
-  if (!Number.isFinite(percentage) || percentage < 0 || percentage > 100) {
-    throw new RangeError('Rollout percentage must be a finite number from 0 to 100')
-  }
-
-  // Round away floating-point noise (e.g. 0.29 * 100), then reject any loss of precision.
-  const threshold = Math.round(percentage * BUCKETS_PER_PERCENT)
-  if (threshold / BUCKETS_PER_PERCENT !== percentage) {
-    throw new RangeError('Rollout percentage must have at most two decimal places')
+  const threshold = thresholdFor(percentage)
+  if (threshold === null) {
+    throw new RangeError('Rollout percentage must be from 0 to 100 with at most two decimal places')
   }
   return bucket < threshold
 }

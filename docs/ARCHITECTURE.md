@@ -33,7 +33,11 @@ flowchart LR
 
 ## Evaluation boundary
 
-The [engine contract](../backend/src/engine/contracts.ts) shares the public evaluation types with the server SDK. Future adapters must resolve an active project and stable environment ID before passing plain data into the evaluator. Bucket assignment, rule matching and HTTP evaluation are pending the next checkpoints.
+The [engine contract](../backend/src/engine/contracts.ts) shares the public evaluation types with the server SDK. The management [preview route](API.md#preview-a-rollout) resolves the owner, active project, active flag and embedded environment before passing plain data to the [boolean evaluator](../backend/src/engine/evaluate.ts). The caller may simulate a different percentage. It cannot supply a flag key, replace the stored switch, or inject a different environment through the request body. Unsupported attribute rules fall back until Code0 activity 3. The external evaluation API remains pending.
+
+The [rollout module](../backend/src/engine/rollout.ts) hashes the UTF-8 JSON array of flag key, stable environment ID and unmodified user ID using SHA-256. It reads the first eight digest bytes as an unsigned big-endian integer and reduces it modulo 10,000 before converting to Number. The environment label, release percentage and clock never affect the bucket. Distinct inputs can share a bucket. This predictable assignment is for rollout selection and must never authorize access.
+
+A percentage is valid if it is finite, in the inclusive range 0 to 100, and survives a round trip through integer hundredths. Bucket values strictly below the resulting threshold qualify. The same precision check runs in Zod, the active Mongoose configuration and the evaluator. History may hold an older value that cannot be reactivated. Changing the encoding or bucket algorithm would reassign users.
 
 ## Ownership and errors
 

@@ -47,6 +47,11 @@ export function releaseRoutes(models: GetModels) {
   }
 
   const config = '/flags/:flagId/environments/:environmentId'
+  router.post(config + '/preview', async (req, res) => {
+    const ids = input.configurationParams.parse(req.params)
+    const body = input.preview.parse(req.body)
+    res.json(await settings.preview(scope(res, ids), ids.flagId, ids.environmentId, body))
+  })
   router.patch(config, async (req, res) => {
     const ids = input.configurationParams.parse(req.params)
     const body = input.configurationEdit.parse(req.body)

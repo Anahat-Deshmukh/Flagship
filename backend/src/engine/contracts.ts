@@ -1,9 +1,15 @@
-import type { Evaluation, EvaluationContext } from '@flagship/sdk'
+import type { Attributes, Evaluation, EvaluationContext } from '@flagship/sdk'
 
-// Implement these two named exports in rollout.ts during Code0 activity 2.
+// Stable percentage assignment independent of the transport and persistence layers.
 export interface Rollout {
   bucketFor(flagKey: string, environmentId: string, userId: string): number
   inRollout(bucket: number, percentage: number): boolean
+}
+
+// Implementation and the concrete Rule type are reserved for Code0 activity 3.
+export interface Targeting<Rule extends { value: boolean }> {
+  parseRules(input: unknown): Rule[]
+  matches(rule: Rule, attributes: Attributes): boolean
 }
 
 // The evaluator receives a resolved environment and ordinary data, never a database document.

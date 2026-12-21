@@ -1,4 +1,6 @@
 import type { z } from 'zod'
+import { evaluate } from '../engine/evaluate.js'
+import { isRolloutPercentage } from '../engine/rollout.js'
 import type { Configuration } from '../models/configuration.js'
 import type { GetModels } from '../models/index.js'
 import { ApiError } from '../middleware/errors.js'
@@ -11,7 +13,7 @@ import {
   type Scope,
 } from '../storage/scope.js'
 import { activeFlag, configView, stale } from './flags.js'
-import type { configurationEdit, rollback } from '../validators/releases.js'
+import type { configurationEdit, preview, rollback } from '../validators/releases.js'
 
 type Update = z.output<typeof configurationEdit> | z.output<typeof rollback>
 
@@ -23,6 +25,31 @@ function findConfig(configs: Configuration[], id: string) {
 
 export function configurations(getModels: GetModels) {
   return {
+    async preview(
+      scope: Scope,
+      flagId: string,
+      environmentId: string,
+      input: z.output<typeof preview>,
+    ) {
+      const ctx = await readProject(getModels, scope)
+      const env = environment(ctx, environmentId)
+      const flag = await activeFlag(ctx, flagId)
+      const matches = Array.isArray(flag.configurations)
+        ? flag.configurations.filter((c) => env._id.equals(c?.environment))
+        : []
+      const saved = matches.length === 1 ? matches[0] : undefined
+      const decision = evaluate({
+        flagKey: flag.key,
+        environmentId: env._id.toHexString(),
+        environment: env.key,
+        userId: input.userId,
+        defaultValue: input.defaultValue,
+        rolloutOverride: input.rollout,
+        configuration: saved ? { rules: [], ...configView(saved) } : null,
+      })
+      return { simulated: true, ...decision }
+    },
+
     async history(
       scope: Scope,
       flagId: string,
@@ -92,6 +119,13 @@ export function configurations(getModels: GetModels) {
           }
         }
 
+        if (!isRolloutPercentage(after.rollout)) {
+          throw new ApiError(
+            409,
+            'INVALID_ROLLOUT',
+            'This version has invalid rollout precision. Supply a corrected percentage in a new edit.',
+          )
+        }
         const result = await models.Flag.updateOne(
           {
             _id: flagId,

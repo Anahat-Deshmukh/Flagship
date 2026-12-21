@@ -1,8 +1,9 @@
 import { Schema, type InferSchemaType } from 'mongoose'
+import { isRolloutPercentage } from '../engine/rollout.js'
 
 // A configuration belongs to exactly one embedded project environment.
 // Attribute rules will be introduced after the targeting checkpoint.
-export const configurationSchema = new Schema(
+const snapshotSchema = new Schema(
   {
     environment: { type: Schema.Types.ObjectId, required: true },
     enabled: { type: Boolean, required: true, default: false },
@@ -16,6 +17,9 @@ export const configurationSchema = new Schema(
   },
   { _id: false },
 )
+// Preserve exact legacy percentages in history so an owner can repair them in a new version.
+export const configurationSchema = snapshotSchema.clone()
+configurationSchema.path('rollout').validate(isRolloutPercentage, 'Invalid rollout precision')
 export type Configuration = InferSchemaType<typeof configurationSchema>
 
 // Archive the previous snapshot in the same transaction that advances the live one.
@@ -23,7 +27,7 @@ export const versionSchema = new Schema(
   {
     project: { type: Schema.Types.ObjectId, ref: 'Project', required: true, immutable: true },
     flag: { type: Schema.Types.ObjectId, ref: 'Flag', required: true, immutable: true },
-    snapshot: { type: configurationSchema, required: true, immutable: true },
+    snapshot: { type: snapshotSchema, required: true, immutable: true },
     actor: { type: Schema.Types.ObjectId, ref: 'User', required: true, immutable: true },
     supersededAt: { type: Date, default: Date.now, required: true, immutable: true },
   },

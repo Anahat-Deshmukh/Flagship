@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Flagship API",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "description": "Management requires a browser session. Send Origin matching CLIENT_URL and the X-Flagship-Client header on writes. Include confirmProduction for production changes. API keys are issued for the future evaluation API."
   },
   "paths": {
@@ -1475,6 +1475,152 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Page"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/manage/projects/{projectId}/flags/{flagId}/environments/{environmentId}/preview": {
+      "post": {
+        "summary": "Preview one user against a saved flag without changing data",
+        "description": "Uses the signed-in owner and the stable ID of an existing environment. The optional percentage only applies to this preview. This endpoint does not record evaluation metrics.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{24}$"
+            }
+          },
+          {
+            "in": "path",
+            "name": "flagId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{24}$"
+            }
+          },
+          {
+            "in": "path",
+            "name": "environmentId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{24}$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/web"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["userId"],
+                "properties": {
+                  "userId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "pattern": "\\S"
+                  },
+                  "rollout": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100,
+                    "multipleOf": 0.01
+                  },
+                  "defaultValue": {
+                    "type": "boolean",
+                    "default": false
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Simulated decision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "simulated",
+                    "flagKey",
+                    "environment",
+                    "version",
+                    "timestamp",
+                    "enabled",
+                    "value",
+                    "reason",
+                    "bucket"
+                  ],
+                  "properties": {
+                    "simulated": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "flagKey": {
+                      "type": "string"
+                    },
+                    "environment": {
+                      "type": "string",
+                      "description": "Environment key"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "nullable": true
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "enabled": {
+                      "type": "boolean",
+                      "description": "Whether the on branch was selected"
+                    },
+                    "value": {
+                      "type": "boolean",
+                      "description": "Resolved boolean or caller fallback"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "FALLBACK",
+                        "DISABLED",
+                        "BLOCKLIST",
+                        "ALLOWLIST",
+                        "PERCENTAGE_ROLLOUT"
+                      ]
+                    },
+                    "bucket": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9999,
+                      "nullable": true,
+                      "description": "Only present as a number for percentage decisions"
+                    }
+                  }
                 }
               }
             }

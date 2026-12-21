@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { isRolloutPercentage } from '../engine/rollout.js'
 import { objectId, pagination, projectParams } from './management.js'
 
 export const flagParams = projectParams.extend({ flagId: objectId })
@@ -52,14 +53,25 @@ export const flagEdit = metadata
   .refine((input) => Object.keys(input).length > 1)
 export const confirmation = z.strictObject({ confirmProduction: z.boolean().optional() })
 export const flagState = confirmation.extend({ version })
+// Preserve the exact user ID used in bucketing. Reject whitespace-only input without trimming it.
+const userId = z
+  .string()
+  .max(128)
+  .refine((id) => id.trim().length > 0)
+const rollout = z.number().refine(isRolloutPercentage)
+export const preview = z.strictObject({
+  userId,
+  rollout: rollout.optional(),
+  defaultValue: z.boolean().optional(),
+})
 const users = z
-  .array(z.string().min(1).max(128))
+  .array(userId)
   .max(100)
   .transform((ids) => [...new Set(ids)])
 export const configurationEdit = flagState
   .extend({
     enabled: z.boolean().optional(),
-    rollout: z.number().min(0).max(100).multipleOf(0.01).optional(),
+    rollout: rollout.optional(),
     onValue: z.boolean().optional(),
     offValue: z.boolean().optional(),
     fallbackValue: z.boolean().optional(),

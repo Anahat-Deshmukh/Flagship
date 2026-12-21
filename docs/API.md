@@ -50,6 +50,7 @@ All paths below are relative to `/api/manage/projects/{projectId}` and require t
 | PATCH /flags/{flagId}                                      | Flag version and at least one of name, description or tags | Updated metadata and incremented flag version                                        |
 | POST /flags/{flagId}/archive or /restore                   | Flag version                                               | Updated definition. An archived key remains reserved.                                |
 | PATCH /flags/{flagId}/environments/{environmentId}         | Configuration version and changed settings                 | Updated configuration                                                                |
+| POST /flags/{flagId}/environments/{environmentId}/preview  | userId, optional rollout and defaultValue                  | Simulated decision for one user, with no persisted edits                             |
 | GET /flags/{flagId}/environments/{environmentId}/history   | Page parameters                                            | Current configuration and prior versions newest first                                |
 | POST /flags/{flagId}/environments/{environmentId}/rollback | Current configuration version and targetVersion            | Historical values with a new version                                                 |
 | GET /environments/{environmentId}/keys                     | Page parameters                                            | Metadata for active and revoked keys                                                 |
@@ -66,7 +67,21 @@ Each configuration has its own version independent of metadata. For example, sen
 { "version": 1, "enabled": true, "rollout": 12.5, "allowlist": ["early-user"] }
 ```
 
-Rollout accepts 0 through 100 with at most two decimal places. Other editable fields are onValue, offValue, fallbackValue and blocklist. Attribute rules are pending. A stale version returns 409. Reload the current state before retrying. Stored percentages are settings only. No user assignment is calculated in this phase.
+Rollout accepts 0 through 100 with at most two decimal places. Other editable fields are onValue, offValue, fallbackValue and blocklist. Attribute rules are pending. A stale version returns 409. Reload the current state before retrying. An edit that retains a legacy percentage with excessive precision returns 409 INVALID_ROLLOUT. Supply a valid percentage in a new edit. History preserves the original value and rejects attempts to activate it again.
+
+## Preview a rollout
+
+Send a session-authenticated POST to `/api/manage/projects/{projectId}/flags/{flagId}/environments/{environmentId}/preview` with the same origin, JSON and header requirements as other management requests.
+
+```json
+{ "userId": "user-123", "rollout": 12.5, "defaultValue": false }
+```
+
+Only userId is required. It must contain a non-whitespace character and be at most 128 UTF-16 code units. Exact case and surrounding spaces are significant. Omit rollout to use the saved setting. A preview cannot enable a disabled flag or override a blocklist. It never changes configuration, versions, audit entries or evaluation counts.
+
+The response contains simulated set to true, flagKey, environment key, configuration version, timestamp, reason, enabled, value and bucket. Enabled indicates selection of the on branch. Value is the configured boolean for the selected branch. A disabled flag, blocked user or ineligible bucket returns offValue. A blocklist wins over an allowlist. Bucket is an integer from 0 to 9999 for a percentage decision and null otherwise.
+
+A missing or malformed configuration within an authorized active flag yields FALLBACK with the caller's defaultValue or false. Version and bucket are null in that case. Preview validates the saved configuration before applying an override. Invalid requests return 400. Foreign or archived resources return 404. Attribute matching is pending the next checkpoint.
 
 ## Evaluation contract for a later phase
 
