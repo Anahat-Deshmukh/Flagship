@@ -70,6 +70,8 @@ The candidate reported completion. The original Code0 draft and notes are in `28
 
 **Outcome** — The integrated storage contract and management API passed the recorded checks. The initial schema gaps are resolved. The next candidate activity is the rollout implementation.
 
+**Subsequent independent review** — In `4c63fa4`, Codex addressed duplicate environment configurations, implicit type conversion during edits and rollback, and unexpected fields in configuration responses and new audit events. The [follow-up checks](TESTING.md#storage-and-test-discovery-review) used synthetic records. The original Code0 submission remains in `284187d`.
+
 ## 2. Deterministic feature rollout engine implementation
 
 **Status** — Code0 implemented the two [rollout functions](backend/src/engine/rollout.ts) and ran the checks below. Independent integration was accepted. Separate personal verification by the candidate remains unreported.
@@ -186,6 +188,8 @@ The original rollout implementation, prompt and session evidence are preserved i
 
 ## 4. API key authentication and resource isolation review
 
+**Planning evidence only** — Code0's management security plan flagged copied sessions remaining valid after logout and per-instance authentication rate limits. The plan deferred evaluation key isolation checks until the bearer routes exist. The proposed fixes and runtime checks remain unverified. No `docs/KEY_REVIEW.md` was present at this review.
+
 | Field                             | Record  |
 | --------------------------------- | ------- |
 | Development activity              | Pending |
@@ -199,6 +203,8 @@ The original rollout implementation, prompt and session evidence are preserved i
 | Relevant Git commit, if available | Pending |
 
 ## 5. Automated test creation and debugging
+
+**Handoff review** — The candidate reported completion. Code0's saved plan proposed `backend/tests/engine.test.ts`, `backend/tests/api.test.ts`, a disposable database helper and CI setup. It explicitly left targeting and bearer evaluation coverage open. The review found no test files or changes to CI. The [independent checks](TESTING.md#storage-and-test-discovery-review) confirmed that both runners found no tests. Activity 5 acceptance remains pending.
 
 | Field                             | Record  |
 | --------------------------------- | ------- |

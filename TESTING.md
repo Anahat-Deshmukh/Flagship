@@ -99,3 +99,26 @@ On 21 December 2026 the checkout at `711ed0f` contained the targeting interface 
 - All 18 fallback checks returned the expected default and null version and bucket. The six inputs were missing settings, a nonempty rule list, null rules, excess rollout precision, a blank allowlist ID and a numeric blocklist ID. Each was tried with a 100% override and a caller default of true, false or omitted.
 - The existing validators accepted a user-only preview and an enabled-state edit. They rejected preview attributes and a rules edit. The nonempty-rule fallback above records the behavior to revisit when targeting is integrated.
 - The clean root install, backend and workspace type checks, lint, formatting, workspace build and `git diff --check` passed. Vitest and Playwright each exited 1 because they found no test files.
+
+## Storage and test discovery review
+
+On 21 December 2026, Codex rechecked the Activity 1 integration and inspected the reported Activity 5 handoff. The following results come from independent, one-off checks on Node 24.6.0. They do not count toward the automated suites.
+
+### Configuration integrity
+
+Supertest ran against a new loopback MongoDB 8.2.1 replica set with synthetic accounts and a dedicated test database. Direct fixture writes introduced malformed data for these checks. The temporary server was stopped and its files removed.
+
+| Case                  | Observed result                                                                                                                                                                                                                                                                                      |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Duplicate settings    | Before `4c63fa4`, history and an edit each returned 200 for two configurations in one environment. The edit advanced only one copy. After the fix both returned 409.                                                                                                                                 |
+| Type conversion       | A stored string `"true"` became an enabled switch during an unrelated percentage edit. Rollback also accepted a string switch. Both operations now return 409 before writing.                                                                                                                        |
+| Invalid live data     | Across 12 malformed or duplicate configurations, all 24 previews used the requested fallback. All 36 history, edit and rollback requests returned 409. The flag, project release revision, history count and audit count stayed unchanged.                                                           |
+| History               | Five malformed snapshot variants were rejected without changes. A valid rollback produced version 3. Explicit precision repair preserved the original value in history and attempts to reactivate it returned 409.                                                                                   |
+| Field projection      | An extra storage field initially appeared in responses and audit data. After the fix, the synthetic marker was absent from list, detail, history, rollback and new audit output.                                                                                                                     |
+| Management regression | Matched all 10 declared indexes and their uniqueness settings across six collections. Verified normalized registration and flag key races, login, ownership, concurrent environment edits, production confirmation, archived flag backfill, restoration, key redaction and project archive behavior. |
+
+### Test discovery and repository commands
+
+The checkout contained none of the test files proposed in the Activity 5 plan. An in-memory TypeScript file discovery check supplied five example paths covering backend, frontend, SDK and browser tests. The original configuration included zero. After `e001449`, all five were included by the frontend or tools type check. No test files were written by this check.
+
+The clean root install, `npm run typecheck -w backend`, `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm run build` and `git diff --check` passed. `npm test` and `npm run test:e2e` each exited 1 because no tests were found. No automated coverage or browser workflow is claimed.
