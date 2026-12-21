@@ -4,8 +4,8 @@ permissions:
   contents: read
 jobs:
   verify:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -16,12 +16,12 @@ jobs:
       - run: npm run format:check
       - run: npm run lint
       - run: npm run typecheck
-      - run: npm run build
-      - name: Unit and integration suites
-        if: hashFiles('backend/tests/**/*.ts', 'frontend/tests/**/*.ts*', 'packages/sdk/tests/**/*.ts') != ''
-        run: npm test
-      - name: Browser suite
-        if: hashFiles('e2e/**/*.ts') != ''
+      - name: Install mongod for disposable loopback replica sets
         run: |
-          npx playwright install --with-deps chromium
-          npm run test:e2e
+          curl -fsSL https://www.mongodb.org/static/pgp/server-8.0.asc | sudo gpg --dearmor -o /usr/share/keyrings/mongodb-server-8.0.gpg
+          echo "deb [arch=amd64 signed-by=/usr/share/keyrings/mongodb-server-8.0.gpg] https://repo.mongodb.org/apt/ubuntu noble/mongodb-org/8.0 multiverse" | sudo tee /etc/apt/sources.list.d/mongodb-org-8.0.list
+          sudo apt-get update
+          sudo apt-get install -y mongodb-org-server
+      - run: npm test
+      - run: npx playwright install --with-deps chromium --only-shell
+      - run: npm run test:e2e

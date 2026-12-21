@@ -1,0 +1,9 @@
+**/.env
+**/.env.*
+**/.flagship.local
+**/*.pem
+**/*.key
+test-results
+playwright-report
+coverage
+docs/images
