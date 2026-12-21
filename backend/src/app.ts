@@ -2,10 +2,12 @@ import cors from 'cors'
 import express from 'express'
 import helmet from 'helmet'
 import type { Env } from './config/env.js'
+import type { ManagementStore } from './contracts/management.js'
 import { ApiError, handleError } from './middleware/errors.js'
 import { limitRequests } from './middleware/security.js'
+import { managementRoutes } from './routes/management.js'
 
-export function createApp(env: Env, ping: () => Promise<void>) {
+export function createApp(env: Env, ping: () => Promise<void>, store?: ManagementStore) {
   const app = express()
   app.disable('x-powered-by')
   app.use(
@@ -34,6 +36,9 @@ export function createApp(env: Env, ping: () => Promise<void>) {
     }
     res.json({ status: 'ready' })
   })
+
+  // Only expose account operations when a persistent store has been supplied.
+  if (store) app.use('/api/manage', managementRoutes(env, store))
 
   app.use(() => {
     throw new ApiError(404, 'NOT_FOUND', 'Route not found.')

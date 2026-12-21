@@ -2,7 +2,7 @@
 
 Feature flag and release management for engineering teams. Deploying an application can expose unfinished work to everyone. Flagship aims to let a server decide at request time whether to use a new path, then let its owner change that decision without another deploy.
 
-**Development status** — Foundation complete. This is a partial implementation for the Frigga Cloud assessment. The [checklist](CHECKLIST.md) tracks the remaining work.
+**Development status** — Foundation complete. Phase 2 is paused for [Code0 activity 1](docs/CODE0.md). The [checklist](CHECKLIST.md) tracks the remaining work.
 
 [![Flagship local configuration preview](docs/images/preview.png)](docs/images/preview.png)
 
@@ -11,6 +11,8 @@ Feature flag and release management for engineering teams. Deploying an applicat
 - Dark, responsive React landing page, keyboard-operable configuration preview and developer setup guide. The preview has isolated tab-local examples, including a toggle and percentage slider. Reloading discards edits.
 - Express health and MongoDB readiness endpoints, validated server configuration, request limits, CORS, Helmet and a reusable Mongoose connection.
 - Separate web, backend and server SDK workspaces with a lockfile, static checks, test runner configuration and GitHub Actions.
+
+Registration, session, profile, project and environment services and routes compile against a [storage contract](backend/src/contracts/management.ts). They are not mounted in the running app until the candidate's models and MongoDB adapter are ready.
 
 Persistence, the management console, real evaluations, targeting, scoped keys, audit history, analytics, live storefront, seed and SDK client remain in development. No deployment or public repository exists for this workspace.
 

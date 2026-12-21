@@ -16,6 +16,28 @@ curl -i http://localhost:5173/api/health
 curl -i http://localhost:5173/api/ready
 ```
 
+## Management contract pending Code0 1
+
+The [management router](../backend/src/routes/management.ts) is prepared under /api/manage. Until a ManagementStore is supplied it remains unmounted, so these paths currently return 404. The following table is for integration.
+
+| Method and relative path                | JSON input or query             | Intended success                       |
+| --------------------------------------- | ------------------------------- | -------------------------------------- |
+| POST /auth/register                     | name, email, password           | 201, public account and session cookie |
+| POST /auth/login                        | email, password                 | 200, public account and session cookie |
+| POST /auth/logout                       | Empty object                    | 204, browser cookie cleared            |
+| GET /account                            | None                            | 200, signed-in account                 |
+| PATCH /account                          | name                            | 200, updated account                   |
+| GET /projects                           | page, limit, defaults 1 and 20  | 200, items, page, limit and total      |
+| POST /projects                          | name, optional description      | 201, project with three environments   |
+| GET /projects/{projectId}               | None                            | 200, project with environments         |
+| PATCH /projects/{projectId}             | version and name or description | 200, updated project                   |
+| POST /projects/{projectId}/archive      | version                         | 204, archived                          |
+| POST /projects/{projectId}/environments | version, name, key              | 201, updated project                   |
+
+All management writes require application/json, an Origin matching CLIENT_URL and X-Flagship-Client set to web. Passwords require at least 12 characters and at most 72 UTF-8 bytes. Email and environment keys are normalized to lowercase. The browser uses a one-hour HttpOnly SameSite=Lax cookie with Secure in production. Logout clears the local cookie. A copied token remains valid until expiry while the account exists.
+
+An absent or expired session returns 401. A failed origin or custom header check returns 403. Missing, archived or inaccessible projects return 404. Stale project versions, duplicate accounts and duplicate environment keys return 409. The service passes the signed-in owner to every project operation. The MongoDB adapter must enforce those conditions in the actual query.
+
 ## Evaluation contract for a later phase
 
 POST /api/v1/evaluate accepts a flagKey, userId, optional scalar attributes and boolean defaultValue. POST /api/v1/evaluate/all accepts a user context for the active flags in one environment. Both require an environment-scoped bearer key from a trusted server. Never ship credentials to a browser. These routes are pending.

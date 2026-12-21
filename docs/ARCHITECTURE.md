@@ -6,6 +6,12 @@ React handles the landing page and local preview. Changing a preview setting upd
 
 Express applies Helmet, an exact CORS origin, rate limits, a 32 KB JSON limit and a centralized error response. The health endpoint requires no database. Readiness pings MongoDB using a cached Mongoose connection. A failed first handshake releases the pending connection so another request can retry. Only the local entry point starts a listener.
 
+## Management integration after the first handoff
+
+The [store contract](../backend/src/contracts/management.ts) describes values returned to services without imposing a MongoDB layout. Supply the real store as the third argument of createApp in backend/src/index.ts once reviewed models are available. Make that dependency required at integration. Management routes use /api/manage so browser-specific write checks do not affect external server callers. The session middleware verifies a short-lived JWT and reloads the account before handling a protected request. Account output is explicitly projected.
+
+Map only validated input to database operations. The store must create each project together with its default environments, bind updates to an owner and a current version, and distinguish missing resources from stale edits without disclosing another owner's data. Management routes are deliberately unmounted in this checkpoint.
+
 ## Intended data flow
 
 ```mermaid

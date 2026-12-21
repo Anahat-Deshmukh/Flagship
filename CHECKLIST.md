@@ -12,7 +12,7 @@ Mark items only after verifying them. See [the plan](docs/PLAN.md) for acceptanc
 
 ## 2. Management
 
-- [ ] Prepare registration, login, account, logout, project and environment operations and routes.
+- [x] Prepare registration, login, account, logout, project and environment operations and routes.
 - [ ] **Pause for Code0 1**. Candidate designs MongoDB schemas and reviews indexes.
 - [ ] Review, integrate and verify MongoDB-backed operations including default environments and ownership.
 - [ ] Implement flag lifecycle, versioned writes, environment configuration and key lifecycle.
