@@ -24,15 +24,15 @@ export function Landing() {
           </p>
           <div className="mt-8 flex gap-3">
             <Button asChild>
-              <Link to="/docs">
+              <Link to="/register">
                 Get started <ArrowRight />
               </Link>
             </Button>
             <Button variant="outline" asChild>
-              <a href="#demo">
+              <Link to="/app/demo">
                 <Play className="size-3.5!" />
                 Explore demo
-              </a>
+              </Link>
             </Button>
           </div>
         </div>
@@ -66,6 +66,23 @@ export function Landing() {
             <p className="text-sm leading-relaxed text-muted-foreground">{desc}</p>
           </div>
         ))}
+      </section>
+      <section className="preview mb-20 grid items-center gap-7 p-6 md:grid-cols-2 sm:p-9">
+        <div>
+          <h2 className="mb-3 text-xl font-semibold">Ship behind a flag</h2>
+          <p className="text-sm text-muted-foreground">
+            Ask the server for a decision at checkout. Choose a safe default if your app loses its
+            connection.
+          </p>
+          <Link className="mt-4 inline-block text-sm text-blue-300" to="/docs">
+            Read the developer guide →
+          </Link>
+        </div>
+        <pre className="overflow-auto rounded-lg bg-black/25 p-4 text-sm leading-7 text-blue-200">{`const enabled = await flags.isEnabled(
+  'new-checkout',
+  { userId, attributes: { plan } },
+  false
+)`}</pre>
       </section>
     </main>
   )

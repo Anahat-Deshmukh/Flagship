@@ -5,8 +5,10 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   workers: 1,
   reporter: 'list',
+  timeout: 45000,
   use: {
-    baseURL: 'http://localhost:5173',
+    baseURL: process.env.CLIENT_URL,
+    launchOptions: { executablePath: process.env.CHROME_BIN },
     trace: 'off',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],

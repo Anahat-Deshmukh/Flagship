@@ -33,6 +33,32 @@ export default function Guide() {
           or run the stack from a clone. The management API stores accounts, projects and flags in
           MongoDB. The interactive preview stays local to your browser.
         </p>
+        <h2>Connect your application</h2>
+        <p>
+          <Link className="accent" to="/app/projects">
+            Open your projects
+          </Link>{' '}
+          and create a flag. Issue a key under API keys for the correct environment. Copy it once to
+          your server's secret store. Use the workspace SDK from Node, with an HTTPS origin or local
+          loopback.
+        </p>
+        <pre>{`import { createClient } from '@flagship/sdk'
+
+const flags = createClient({
+  apiKey: process.env.FLAGSHIP_API_KEY,
+  baseUrl: process.env.FLAGSHIP_API_URL
+})
+const checkout = await flags.isEnabled(
+  'new-checkout', { userId: 'mia' }, false
+)
+const values = await flags.evaluateAll({
+  userId: 'theo', attributes: { plan: 'pro' }
+})`}</pre>
+        <p>
+          For HTTP integration send a bearer key and JSON to <code>POST /api/v1/evaluate</code> or{' '}
+          <code>POST /api/v1/evaluate/all</code>. Blocklists take priority over allowlists, then the
+          first matching rule wins. The rollout decides the rest.
+        </p>
         <h2>1. Install the workspaces</h2>
         <p>
           Use Node.js 24 and npm in the repository root. Copy the environment example only on first
