@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Headphones, RotateCw, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Heading, Loading, Problem } from '@/components/Common'
@@ -13,12 +13,21 @@ type Shop = {
 export default function Store({ space }: { space: Workspace }) {
   const [shopper, setShopper] = useState('mia')
   const action = useAction()
+  const client = useQueryClient()
   const path = space.base + '/demo'
   const env = space.project.environments.find((e) => e.key === 'development')!
   const store = useQuery({
     queryKey: ['shop', path, shopper],
-    queryFn: ({ signal }) => api<Shop>(path, { shopper }, 'POST', signal),
+    queryFn: async ({ signal }) => {
+      const result = await api<Shop>(path, { shopper }, 'POST', signal)
+      // A successful store visit increments Development counters even without a flag edit.
+      void client.invalidateQueries({
+        queryKey: ['management', space.base + '/environments/' + env.id + '/overview'],
+      })
+      return result
+    },
     staleTime: 0,
+    gcTime: 0,
     refetchOnWindowFocus: true,
   })
   const active = (key: string) => store.data?.flags.find((f) => f.flagKey === key)?.value === true
@@ -73,7 +82,7 @@ export default function Store({ space }: { space: Workspace }) {
         <Loading />
       ) : (
         <>
-          <div className={'shop ' + (active('dark-mode') ? 'night' : '')}>
+          <div className={active('dark-mode') ? 'shop night' : 'shop'}>
             <div className="row spread">
               <h2>◒ orbit / audio</h2>
               <span>Shopper · {store.data.context.userId}</span>
