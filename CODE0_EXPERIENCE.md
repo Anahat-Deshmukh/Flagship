@@ -1,6 +1,6 @@
 # Frigga Cloud Code0 experience
 
-Activity 1 was reported complete by the candidate. The original handoff is preserved in Git. Separate evidence from the Code0 session and independent integration checks appears below. Activities 2–5 remain pending.
+Activity 1 was reported complete by the candidate. The original handoff is preserved in Git. Separate evidence from the Code0 session and independent integration checks appears below. Activity 2 awaits independent review. Activities 3–5 remain pending.
 
 ## 1. MongoDB schema design and indexing review
 
@@ -72,17 +72,92 @@ The candidate reported completion. The original Code0 draft and notes are in `28
 
 ## 2. Deterministic feature rollout engine implementation
 
-| Field                             | Record  |
-| --------------------------------- | ------- |
-| Development activity              | Pending |
-| Problem statement                 | Pending |
-| Actual Code0 prompt used          | Pending |
-| Code0 assistance received         | Pending |
-| Changes made independently        | Pending |
-| Verification performed            | Pending |
-| Actual test result                | Pending |
-| Final outcome                     | Pending |
-| Relevant Git commit, if available | Pending |
+**Status** — Code0 implemented the two [rollout functions](backend/src/engine/rollout.ts) and ran the checks below. Candidate verification and independent acceptance are pending.
+
+**Problem** — Returning users should keep their assignments as other users arrive. Raising the percentage should add eligible users without removing anyone already included.
+
+### Actual Code0 prompt
+
+```text
+Analyse the existing Flagship codebase, AGENTS.md, docs/CODE0.md and relevant evaluation engine contracts.
+
+Complete Code0 Activity 2: Deterministic feature rollout engine.
+
+Implement a reusable, independently testable percentage-based rollout engine using Node.js Crypto.
+
+Ensure:
+- Deterministic hashing using flag key, environment identifier and user identifier.
+- Stable user buckets between 0 and 9,999.
+- Consistent user assignments across repeated evaluations.
+- Correct behaviour at 0% and 100% rollouts.
+- Gradual rollout behaviour without unnecessarily reassigning existing users.
+- Environment isolation.
+- Input validation and safe fallback behaviour.
+- TypeScript compatibility.
+
+Keep the evaluation engine independent of Express route handlers and database models.
+
+Explain the hashing algorithm, mathematical logic, edge cases and independent verification steps.
+
+Follow existing architecture and checkpoint contracts. Do not modify unrelated components.
+```
+
+### Implementation and edge cases
+
+Code0 used the [Rollout contract](backend/src/engine/contracts.ts) and the [evaluation order](docs/API.md). The module imports only Node Crypto at runtime. It needs no server, database, clock or stored assignments.
+
+- `bucketFor` hashes the UTF-8 JSON array `[flagKey, environmentId, userId]` with SHA-256. The array preserves field boundaries even when IDs contain delimiters. The stable environment ID separates assignments across environments. The editable label and percentage never enter the hash.
+- The first eight digest bytes form an unsigned big-endian integer. Taking the remainder modulo 10,000 before converting from BigInt to Number gives a bucket from 0 to 9,999. Different inputs can share a bucket. Changing the encoding or hash could reassign existing users.
+- `inRollout` rounds `percentage × 100` to an integer and checks that dividing it by 100 recovers the input. This handles floating-point noise at 0.29% and rejects excess precision. A bucket qualifies only below that threshold. At 12.50%, buckets 0 through 1,249 qualify. At 0% none qualify and at 100% all do. Raising the threshold only adds buckets.
+- Non-string or blank identifiers throw `TypeError`. Invalid buckets and percentages throw `RangeError`. Security Reviewer found no issues in its static input review. The future evaluator must catch these errors and use the request fallback, defaulting to false. An ordinary `false` result from `inRollout` selects the configured off value.
+
+### Observed Code0 results
+
+Node 24.6.0 produced these buckets twice per input in each of two fresh processes. The last two delimiter cases would be identical if the fields were joined with a colon.
+
+```text
+["checkout","env-1","user-7"]   9894
+["checkout","env-2","user-7"]    359
+["banner","env-1","user-7"]     4510
+["checkout","env-1","雪|☀"]     9599
+["a:b","c","d"]                 1285
+["a","b:c","d"]                 5476
+```
+
+- All 10,001 thresholds passed the boundary checks. The 15 invalid inputs produced five type errors and ten range errors.
+- Across 100,000 synthetic users, every repeated bucket matched and remained in range. No eligible user dropped out as the percentage rose through 0, 0.01, 0.29, 12.5, 32.25, 50, 99.99 and 100. Four users shared the same bucket across the two environments.
+- Counts for consecutive groups of 1,000 buckets were 9,939, 9,946, 10,129, 9,917, 10,026, 9,954, 10,021, 9,980, 9,990 and 10,098. Each group would average 10,000 users under uniform assignment.
+- The clean install, backend and workspace type checks, lint, formatting and workspace build passed. Vitest and Playwright each exited 1 because they found no tests. Formal test creation remains reserved for Activity 5.
+
+### Independent verification
+
+Run the commands below from the repository root with Node 24. Run the first vector command in two fresh processes and compare the printed values with the six samples above. Check the boundary count, validation errors and distribution separately. The commands use synthetic IDs and require no credentials.
+
+<details>
+<summary>Session commands, with the local home directory written as <code>$HOME</code></summary>
+
+```sh
+$HOME/.nvm/versions/node/v24.6.0/bin/node --version
+env PATH="$HOME/.nvm/versions/node/v24.6.0/bin:$PATH" npm ci
+env PATH="$HOME/.nvm/versions/node/v24.6.0/bin:$PATH" npm run typecheck -w backend
+$HOME/.nvm/versions/node/v24.6.0/bin/node --input-type=module -e 'import {bucketFor as b,inRollout as r} from "./backend/src/engine/rollout.ts"; for(const x of [["checkout","env-1","user-7"],["checkout","env-2","user-7"],["banner","env-1","user-7"],["a:b","c","d"],["a","b:c","d"],["checkout","env-1","雪|☀"]]) console.log(JSON.stringify(x),b(...x),b(...x))'
+$HOME/.nvm/versions/node/v24.6.0/bin/node --input-type=module -e 'import {bucketFor as b,inRollout as r} from "./backend/src/engine/rollout.ts"; for(const x of [["checkout","env-1","user-7"],["checkout","env-2","user-7"],["banner","env-1","user-7"],["a:b","c","d"],["a","b:c","d"],["checkout","env-1","雪|☀"]]) console.log(JSON.stringify(x),b(...x),b(...x))'
+$HOME/.nvm/versions/node/v24.6.0/bin/node --input-type=module -e 'import {bucketFor as b,inRollout as r} from "./backend/src/engine/rollout.ts"; for(let k=0;k<=10000;k++){const p=k/100; if((k>0&&!r(k-1,p))||(k<10000&&r(k,p))) throw Error(String(p))} console.log("All 10001 thresholds checked")'
+$HOME/.nvm/versions/node/v24.6.0/bin/node --input-type=module -e 'import {bucketFor as b,inRollout as r} from "./backend/src/engine/rollout.ts"; for(const args of [["","env","u"],["f","  ","u"],["f","env",null],["f","env",""],[0,"env","u"],[-1,10],[10000,50],[1.1,10],[NaN,50],[0,-1],[0,101],[0,0.001],[0,Infinity],[0,NaN],[0,"10"]]){let error;try{(args.length===3?b:r)(...args)}catch(e){error=e} if(!(error instanceof TypeError || error instanceof RangeError))throw Error("Expected validation failure");console.log(error.name,error.message)}'
+$HOME/.nvm/versions/node/v24.6.0/bin/node --input-type=module -e 'import {bucketFor as b,inRollout as r} from "./backend/src/engine/rollout.ts"; let same=0;const counts=Array(10).fill(0);for(let i=0;i<100000;i++){const id=String(i),k=b("checkout","env-1",id);if(!Number.isInteger(k)||k<0||k>9999||b("checkout","env-1",id)!==k)throw Error(id);if(k===b("checkout","env-2",id))same++;counts[Math.floor(k/1000)]++;let wasIn=false;for(const p of [0,0.01,0.29,12.5,32.25,50,99.99,100]){const eligible=r(k,p);if((wasIn&&!eligible)||eligible!==(k<Math.round(p*100)))throw Error(id);wasIn=eligible}}console.log({counts,same})'
+env PATH="$HOME/.nvm/versions/node/v24.6.0/bin:$PATH" npm run typecheck
+env PATH="$HOME/.nvm/versions/node/v24.6.0/bin:$PATH" npm run lint
+env PATH="$HOME/.nvm/versions/node/v24.6.0/bin:$PATH" npm run format:check
+env PATH="$HOME/.nvm/versions/node/v24.6.0/bin:$PATH" npm run build
+env PATH="$HOME/.nvm/versions/node/v24.6.0/bin:$PATH" npm test
+env PATH="$HOME/.nvm/versions/node/v24.6.0/bin:$PATH" npm run test:e2e
+git diff --check
+git status --short --untracked-files=all
+```
+
+</details>
+
+**Pending** — Personal edits and results, independent review, integrated fallback behavior and a Git commit have not been reported.
 
 ## 3. Targeting rule validation and edge-case debugging
 
