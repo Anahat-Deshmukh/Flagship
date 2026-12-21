@@ -5,6 +5,9 @@
     "playwright.config.ts",
     "frontend/vite.config.ts",
     "api/**/*.ts",
-    "backend/scripts/**/*.ts"
+    "backend/scripts/**/*.ts",
+    "backend/tests/**/*.ts",
+    "packages/sdk/tests/**/*.ts",
+    "e2e/**/*.ts"
   ]
 }
