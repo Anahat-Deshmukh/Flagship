@@ -1,5 +1,5 @@
 {
   "extends": "./tsconfig.base.json",
-  "compilerOptions": { "noEmit": true },
+  "compilerOptions": { "target": "ES2023", "module": "NodeNext", "noEmit": true },
   "include": ["api/**/*.ts"]
 }
