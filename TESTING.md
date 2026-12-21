@@ -63,3 +63,30 @@ Node 24.6.0 and MongoDB 8.2.1 were used. A fresh loopback replica set and a uniq
 - `npm test` and `npm run test:e2e` each exited 1 because no tests were found. Authoring the automated suites remains reserved for Code0 activity 5. No coverage percentage is claimed.
 
 The eventual browser and integration fixtures need a disposable replica set. The test URI guard requires a unique local flagship_test_ database with no query string. Do not reuse the development helper's database.
+
+## Code0 2 rollout review on 21 December 2026
+
+The incoming implementation and recorded session are preserved in `1bdd42e`. The integration is in `2318598`. These were independent, one-off checks on Node 24.6.0. They supplement the [original Code0 session record](CODE0_EXPERIENCE.md#2-deterministic-feature-rollout-engine-implementation). No candidate verification or formal automated coverage is implied.
+
+### Assignment and numeric boundaries
+
+- Compared the six recorded cases and 10,000 additional delimiter, Unicode, control-character and whitespace inputs with Python's hashlib, compact UTF-8 JSON serialization and unsigned big-endian integer conversion. One source run and two fresh compiled runs matched all 10,006 values. The six recorded buckets were 9894, 359, 4510, 9599, 1285 and 5476.
+- Checked all 10,000 buckets against all 10,001 integer hundredth thresholds before and after integration. There were zero discrepancies in 100,010,000 decisions per run. Both API validators accepted all valid thresholds after integration. The submitted 15 invalid cases yielded five TypeErrors and ten RangeErrors.
+- Repeated the distribution run for flag checkout, environments env-1 and env-2, and decimal string user IDs 0 through 99999. All repeated buckets matched. Zero users lost eligibility as the percentage increased. Four users shared their bucket across the two environments. Bucket equality is possible across different inputs.
+- The ten consecutive 1,000-bucket groups held 9,939, 9,946, 10,129, 9,917, 10,026, 9,954, 10,021, 9,980, 9,990 and 10,098 users. At 0%, 0.01%, 0.29%, 12.5%, 32.25%, 50%, 99.99% and 100%, the simulated eligible counts were 0, 11, 278, 12,470, 32,221, 49,957, 99,994 and 100,000. These are synthetic diagnostics only.
+
+### Integration findings
+
+| Check              | Observed outcome                                                                                                                                                                                                                                                                                                                                                 |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Precision mismatch | The prior HTTP validator accepted 0.30000000000000004, 1e-25 and Number.MIN_VALUE while the engine rejected them. The shared predicate now rejects those values. Ten invalid percentage cases were rejected by both input validators and the engine.                                                                                                             |
+| Fallback           | A preview override initially masked malformed saved precision. After correction, 15 combinations of missing, malformed or duplicate settings and overrides all returned FALLBACK with the expected caller default and null bucket and version.                                                                                                                   |
+| Legacy repair      | Initially, correcting excessive precision failed with 500 while saving history. The fix allowed an explicit edit to 0.3, preserved 0.30000000000000004 in history and rejected its reactivation with 409. Restoring a valid snapshot still advanced the version.                                                                                                 |
+| Preview            | A synthetic user's development bucket stayed fixed across saved and temporary 0% and 100% decisions. Production and staging remained independent. Disabled and explicit-list precedence, inverted on/off values and label changes behaved as expected. Flag data including timestamps, history count and audit count did not change during preview.              |
+| Access             | Supertest checks returned 401 without a session, 403 for an untrusted origin and 404 for another owner, a foreign environment or archived resources. Invalid IDs in the body and unauthorized override fields returned 400.                                                                                                                                      |
+| Storage regression | Inspected indexes on six collections in a fresh disposable loopback replica set. Rechecked duplicate flag creation (201 and 409), reuse in another project, environment addition and duplicate prevention, stale edits, archive and restore, key redaction, logout, login and versioned rollback. The test database was stopped and its temporary files removed. |
+| API documentation  | The updated OpenAPI file has 28 operations and 64 internal references. All references resolved.                                                                                                                                                                                                                                                                  |
+
+### Repository commands
+
+The clean root install with `npm ci`, `npm run typecheck -w backend`, `npm run typecheck`, `npm run lint`, `npm run format:check` and `npm run build` passed. Both `npm test` and `npm run test:e2e` exited 1 because no test files were found. The formal suites remain reserved for Code0 activity 5. No browser UI was changed in this review.

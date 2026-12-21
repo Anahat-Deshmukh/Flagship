@@ -1,6 +1,6 @@
 # Frigga Cloud Code0 experience
 
-Activity 1 was reported complete by the candidate. The original handoff is preserved in Git. Separate evidence from the Code0 session and independent integration checks appears below. Activity 2 awaits independent review. Activities 3–5 remain pending.
+Activity 1 was reported complete by the candidate. The original handoff is preserved in Git. Separate evidence from the Code0 session and independent integration checks appears below. The Activity 2 rollout handoff has been independently verified. Activities 3–5 remain pending.
 
 ## 1. MongoDB schema design and indexing review
 
@@ -72,7 +72,7 @@ The candidate reported completion. The original Code0 draft and notes are in `28
 
 ## 2. Deterministic feature rollout engine implementation
 
-**Status** — Code0 implemented the two [rollout functions](backend/src/engine/rollout.ts) and ran the checks below. Candidate verification and independent acceptance are pending.
+**Status** — Code0 implemented the two [rollout functions](backend/src/engine/rollout.ts) and ran the checks below. Independent integration was accepted. Separate personal verification by the candidate remains unreported.
 
 **Problem** — Returning users should keep their assignments as other users arrive. Raising the percentage should add eligible users without removing anyone already included.
 
@@ -157,7 +157,16 @@ git status --short --untracked-files=all
 
 </details>
 
-**Pending** — Personal edits and results, independent review, integrated fallback behavior and a Git commit have not been reported.
+### Independent integration and outcome
+
+The original rollout implementation, prompt and session evidence are preserved in `1bdd42e`. The candidate's own edits and separate verification results remain unreported. These observations describe the subsequent Codex review and integration in `2318598`.
+
+- All six supplied vectors and 10,000 additional inputs matched an independent Python calculation. The submitted TypeScript and compiled JavaScript agreed across fresh processes. All 100,010,000 combinations of valid buckets and percentage thresholds passed. The repeated 100,000-user sample reproduced the reported distribution.
+- The original bucketing logic was retained. The management validator accepted some percentages that the engine rejected. A shared precision check now protects live settings and preview inputs. Historical records retain the exact old percentage when corrected. Invalid targets cannot be restored.
+- A signed-in project owner can preview a user's decision without saving an override. The evaluator honors disabled settings, blocklists and allowlists, then selects the on or off value by percentage. It returns the caller's fallback for invalid or missing settings. Attribute rules remain reserved for Activity 3.
+- The independent checks and command outcomes are in [TESTING.md](TESTING.md). Formatting, lint, type checks and builds passed. Vitest and Playwright each exited 1 because no suites exist yet.
+
+**Outcome** — The deterministic rollout module is integrated. No personal verification or additional extension interactions have been inferred.
 
 ## 3. Targeting rule validation and edge-case debugging
 

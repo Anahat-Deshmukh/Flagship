@@ -20,10 +20,11 @@ Mark items only after verifying them. See [the plan](docs/PLAN.md) for acceptanc
 ## 3. Evaluation
 
 - [x] Define the [typed evaluation and rollout interfaces](backend/src/engine/contracts.ts).
-- [ ] **Current stop — Code0 2**. Rollout implemented and [session checks recorded](CODE0_EXPERIENCE.md#2-deterministic-feature-rollout-engine-implementation). Independent review and verification pending.
-- [ ] **Pause for Code0 3**. Candidate validates targeting and debugs edge cases. Review and verify.
+- [x] Code0 2 rollout implementation independently reviewed and integrated. See [session evidence and verification](CODE0_EXPERIENCE.md#2-deterministic-feature-rollout-engine-implementation).
+- [x] Verify session-protected single-user previews, consistent percentage validation, precedence and safe fallback.
+- [ ] **Current stop — Code0 3**. Candidate validates targeting and debugs edge cases. Review and verify.
 - [x] Integrate release audit and configuration rollback with the management API.
-- [ ] Integrate the engine, external endpoints and bounded metrics.
+- [ ] Connect attribute rules to the evaluator, then integrate external endpoints and bounded metrics.
 - [ ] **Pause for Code0 4**. Candidate reviews API key authentication and isolation. Resolve findings and verify.
 
 ## 4. Web console

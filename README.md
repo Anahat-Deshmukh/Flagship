@@ -2,7 +2,7 @@
 
 Feature flag and release management for engineering teams. Deploying an application can expose unfinished work to everyone. Flagship aims to let a server decide at request time whether to use a new path, then let its owner change that decision without another deploy.
 
-**Development status** — Phase 2 management APIs are integrated. Phase 3 is paused for [Code0 activity 2](docs/CODE0.md#2-deterministic-rollout-implementation--current-stop). The [checklist](CHECKLIST.md) tracks the remaining work.
+**Development status** — Phase 2 management APIs are integrated. Phase 3 is paused for [Code0 activity 3](docs/CODE0.md#3-targeting-validation-and-edge-cases--current-stop). The [checklist](CHECKLIST.md) tracks the remaining work.
 
 [![Flagship local configuration preview](docs/images/preview.png)](docs/images/preview.png)
 
@@ -14,7 +14,9 @@ Feature flag and release management for engineering teams. Deploying an applicat
 
 The [management API](docs/API.md) supports registration, login, display names, logout, owner-scoped projects, default and custom environments, and boolean flag creation, filtering, editing, archival and restoration. Per-environment settings support versioned edits and rollback. The API records flag and key changes and supports key issuance, rotation and revocation. See [the storage design](docs/DATABASE.md).
 
-The React preview remains browser-local. The management console, evaluation engine, targeting rules, key-based evaluation endpoints, analytics, live storefront, seed and SDK client are pending. Issued keys currently have no evaluation endpoint to call. No deployment or push has occurred.
+The [authenticated rollout preview](docs/API.md#preview-a-rollout) evaluates one synthetic user against saved boolean settings. It uses the stable environment ID, flag key and user ID for deterministic assignment. Trying a different percentage leaves the saved configuration and history untouched.
+
+The React landing preview remains browser-local. The management console, attribute targeting rules, key-based evaluation endpoints, analytics, live storefront, seed and SDK client are pending. Issued keys currently have no evaluation endpoint to call. No deployment or push has occurred.
 
 ## Run from a clone
 
@@ -57,7 +59,7 @@ flowchart LR
     HTTP -->|readiness| DB[(MongoDB via Mongoose)]
     HTTP --> Services[Management services]
     Services --> DB
-    HTTP -. planned .-> Engine[Evaluation engine]
+    Services -->|Preview| Engine[Boolean evaluator]
     SDK[Server SDK] -. planned .-> HTTP
 ```
 
@@ -93,7 +95,9 @@ One Vercel project keeps browser calls same-origin. The deployment plan uses a s
 
 ## Code0 experience
 
-The candidate used Code0 to draft the user, project, flag and audit models and document the initial indexing strategy. The review identified two important gaps in the draft. Embedded environments needed stable identifiers, and the project-wide unique key needed to support multiple environment configurations. Integration resolved both while retaining the original uniqueness rule. The candidate's actual prompt and the independent follow-up are preserved in [the activity log](CODE0_EXPERIENCE.md). Activity 2 is pending.
+The candidate used Code0 to draft the user, project, flag and audit models and document the initial indexing strategy. The review identified two important gaps in the draft. Embedded environments needed stable identifiers, and the project-wide unique key needed to support multiple environment configurations. Integration resolved both while retaining the original uniqueness rule. The candidate's actual prompt and the independent follow-up are preserved in [the activity log](CODE0_EXPERIENCE.md).
+
+The Activity 2 handoff records a Code0 implementation of deterministic SHA-256 bucket assignment and percentage checks. Independent verification reproduced the reported vectors and distribution. Integration aligned percentage precision across management writes and evaluation, preserved legacy snapshots during repairs and added a read-only preview. Activity 3 is pending.
 
 ## Further work
 

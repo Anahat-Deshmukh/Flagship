@@ -19,7 +19,7 @@ Use [Frigga Code0](https://marketplace.visualstudio.com/items?itemName=frigga.co
 
 **Handoff.** Leave changes in this workspace, fill entry 1 and report any unresolved trade-offs. Codex will inspect the design, implement the management store, check indexes on a disposable database, and exercise duplicate creation, owner isolation, stale edits and environment independence.
 
-## 2. Deterministic rollout implementation — current stop
+## 2. Deterministic rollout implementation — complete
 
 **Problem.** A returning user must keep their assignment as other users arrive. Increasing the rollout must retain every previously eligible user.
 
@@ -31,13 +31,17 @@ Use [Frigga Code0](https://marketplace.visualstudio.com/items?itemName=frigga.co
 
 **Handoff.** Leave the two exported functions in backend/src/engine/rollout.ts. Run `npm run typecheck -w backend` with Node 24. In entry 2 of [the activity log](../CODE0_EXPERIENCE.md), include the prompt you actually used, assistance received, your changes, exact commands, outcomes and any unresolved edge cases. Leave formal test-suite creation for activity 5. Report completion so Codex can review and verify before the targeting checkpoint.
 
-## 3. Targeting validation and edge cases — after rollout review
+## 3. Targeting validation and edge cases — current stop
 
 **Problem.** Ambiguous matching or unsafe input can unexpectedly include users.
 
-**Contract.** Supply `parseRules(input: unknown)` and `matches(rule: Rule, attributes: Attributes): boolean` in backend/src/engine/targeting.ts. A rule carries an attribute, operator, comparison operand and boolean return value. Attributes map names to string, finite number or boolean values. Report validation issues as field errors at write time. Keep matching side-effect free.
+**Starting point.** Read the [Targeting interface](../backend/src/engine/contracts.ts), the SDK [Attributes type](../packages/sdk/src/index.ts) and the [current evaluator](../backend/src/engine/evaluate.ts). The current preview only accepts configurations with no attribute rules. Use synthetic examples. This activity needs no MongoDB access, server or credentials.
+
+**Contract.** Supply `parseRules(input: unknown)` and `matches(rule: Rule, attributes: Attributes): boolean` in backend/src/engine/targeting.ts. A rule carries an attribute, operator, comparison operand and boolean return value. Attributes map names to string, finite number or boolean values. Export the concrete Rule type with a boolean value field. The parser returns an ordered Rule array or throws a validation error with field paths that the management API can report. Keep matching side-effect free and independent of Express and Mongoose.
 
 **Acceptance.** Define strict types and limits for equals, not equals, contains, greater than, less than and in list. Reject unsupported operators, malformed operands and unsafe keys. Clarify handling of missing attributes, inherited properties, empty lists, mixed types, case sensitivity and overlapping rules. Record genuine debugging observations. Verify the first matching rule wins, including a false value. Preserve disabled → blocked → allowed → rules → percentage order. Invalid stored configurations must fail to the supplied default.
+
+**Handoff.** Use Code0 directly for the parser, matcher and edge-case debugging. Leave the implementation in backend/src/engine/targeting.ts. Run `npm run typecheck -w backend` with Node 24 and record the actual prompt, suggestions, changes, sample results and remaining concerns in entry 3 of [the experience log](../CODE0_EXPERIENCE.md). Leave storage, API and evaluator wiring to the subsequent integration review. Keep formal test creation for Activity 5.
 
 ## 4. API key authentication and resource isolation review — before accepting external access
 
