@@ -1,33 +1,29 @@
-import mongoose, { type Document, type Model, type Types } from 'mongoose'
+import mongoose, { type Types } from 'mongoose'
 
-export interface AuditRecord extends Document {
-  actor: string
+export interface AuditRecord {
+  actor: Types.ObjectId
   action: string
   projectId: Types.ObjectId
   environmentId: Types.ObjectId | null
   resource: string
-  beforeValue: unknown[]
-  afterValue: unknown[]
+  beforeValue: object | null
+  afterValue: object | null
   timestamp: Date
 }
 
-export type AuditModel = Model<AuditRecord>
-
-const auditSchema = new mongoose.Schema<AuditRecord>(
+export const auditSchema = new mongoose.Schema<AuditRecord>(
   {
-    actor: { type: String, required: true },
+    actor: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     action: { type: String, required: true },
     projectId: { type: mongoose.Schema.Types.ObjectId, ref: 'Project', required: true },
-    environmentId: { type: mongoose.Schema.Types.ObjectId, ref: 'Environment' },
+    environmentId: { type: mongoose.Schema.Types.ObjectId, default: null },
     resource: { type: String, required: true },
-    beforeValue: { type: Array, default: [] },
-    afterValue: { type: Array, default: [] },
-    timestamp: { type: Date, default: Date.now },
+    beforeValue: { type: mongoose.Schema.Types.Mixed, default: null },
+    afterValue: { type: mongoose.Schema.Types.Mixed, default: null },
+    timestamp: { type: Date, default: Date.now, immutable: true },
   },
-  { timestamps: { createdAt: 'createdAt' } },
+  { versionKey: false },
 )
 
-auditSchema.index({ actor: 1, projectId: 1 })
-auditSchema.index({ projectId: 1, actor: 1 })
-
-export const Audit = mongoose.model<AuditRecord, AuditModel>('Audit', auditSchema)
+auditSchema.index({ projectId: 1, timestamp: -1, _id: -1 })
+auditSchema.index({ projectId: 1, environmentId: 1, timestamp: -1, _id: -1 })

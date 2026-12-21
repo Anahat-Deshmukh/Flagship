@@ -1,6 +1,7 @@
-import mongoose, { type Document, type Model } from 'mongoose'
+import mongoose, { type Model, type Types } from 'mongoose'
 
-export interface UserDocument extends Document {
+export interface UserDocument {
+  _id: Types.ObjectId
   name: string
   email: string
   passwordHash: string
@@ -12,7 +13,7 @@ export interface UserModel extends Model<UserDocument> {
   findByEmail(email: string): Promise<UserDocument | null>
 }
 
-const schema = new mongoose.Schema<UserDocument, UserModel>(
+export const userSchema = new mongoose.Schema<UserDocument, UserModel>(
   {
     name: { type: String, required: true, trim: true, minlength: 1, maxlength: 80 },
     email: {
@@ -24,15 +25,13 @@ const schema = new mongoose.Schema<UserDocument, UserModel>(
       maxlength: 254,
       match: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
     },
-    passwordHash: { type: String, required: true },
+    passwordHash: { type: String, required: true, select: false },
   },
   { timestamps: { createdAt: 'createdAt', updatedAt: 'updatedAt' } },
 )
 
-schema.index({ email: 1 }, { unique: true })
+userSchema.index({ email: 1 }, { unique: true })
 
-schema.static('findByEmail', async function (this: UserModel, email: string) {
-  return this.findOne({ email }).lean<UserDocument | null>()
+userSchema.static('findByEmail', async function (this: UserModel, email: string) {
+  return this.findOne({ email }).select('+passwordHash').lean()
 })
-
-export const User = mongoose.model<UserDocument, UserModel>('User', schema)

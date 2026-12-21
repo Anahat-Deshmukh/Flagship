@@ -1,0 +1,36 @@
+import { Schema, type InferSchemaType } from 'mongoose'
+
+// A configuration belongs to exactly one embedded project environment.
+// Attribute rules will be introduced after the targeting checkpoint.
+export const configurationSchema = new Schema(
+  {
+    environment: { type: Schema.Types.ObjectId, required: true },
+    enabled: { type: Boolean, required: true, default: false },
+    rollout: { type: Number, required: true, default: 100, min: 0, max: 100 },
+    onValue: { type: Boolean, required: true, default: true },
+    offValue: { type: Boolean, required: true, default: false },
+    fallbackValue: { type: Boolean, required: true, default: false },
+    allowlist: { type: [String], default: [] },
+    blocklist: { type: [String], default: [] },
+    version: { type: Number, required: true, default: 1, min: 1 },
+  },
+  { _id: false },
+)
+export type Configuration = InferSchemaType<typeof configurationSchema>
+
+// Archive the previous snapshot in the same transaction that advances the live one.
+export const versionSchema = new Schema(
+  {
+    project: { type: Schema.Types.ObjectId, ref: 'Project', required: true, immutable: true },
+    flag: { type: Schema.Types.ObjectId, ref: 'Flag', required: true, immutable: true },
+    snapshot: { type: configurationSchema, required: true, immutable: true },
+    actor: { type: Schema.Types.ObjectId, ref: 'User', required: true, immutable: true },
+    supersededAt: { type: Date, default: Date.now, required: true, immutable: true },
+  },
+  { versionKey: false },
+)
+
+versionSchema.index(
+  { project: 1, flag: 1, 'snapshot.environment': 1, 'snapshot.version': -1 },
+  { unique: true },
+)

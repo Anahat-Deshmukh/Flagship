@@ -2,12 +2,13 @@ import cors from 'cors'
 import express from 'express'
 import helmet from 'helmet'
 import type { Env } from './config/env.js'
-import type { ManagementStore } from './contracts/management.js'
+import type { Database } from './config/database.js'
+import { managementStore } from './storage/management.js'
 import { ApiError, handleError } from './middleware/errors.js'
 import { limitRequests } from './middleware/security.js'
 import { managementRoutes } from './routes/management.js'
 
-export function createApp(env: Env, ping: () => Promise<void>, store?: ManagementStore) {
+export function createApp(env: Env, database: Database) {
   const app = express()
   app.disable('x-powered-by')
   app.use(
@@ -30,15 +31,15 @@ export function createApp(env: Env, ping: () => Promise<void>, store?: Managemen
   })
   app.get('/api/ready', limitRequests(30, 60_000), async (_req, res) => {
     try {
-      await ping()
-    } catch {
+      await database.ping()
+    } catch (error) {
+      if (error instanceof ApiError) throw error
       throw new ApiError(503, 'DATABASE_UNAVAILABLE', 'Database unavailable.')
     }
     res.json({ status: 'ready' })
   })
 
-  // Only expose account operations when a persistent store has been supplied.
-  if (store) app.use('/api/manage', managementRoutes(env, store))
+  app.use('/api/manage', managementRoutes(env, managementStore(database.models), database.models))
 
   app.use(() => {
     throw new ApiError(404, 'NOT_FOUND', 'Route not found.')

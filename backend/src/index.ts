@@ -4,4 +4,4 @@ import { readEnvironment } from './config/env.js'
 
 export const env = readEnvironment(process.env)
 export const database = createDatabase(env.MONGODB_URI)
-export default createApp(env, database.ping)
+export default createApp(env, database)

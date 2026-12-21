@@ -1,15 +1,20 @@
-import mongoose, { type Document, type Model, type Types } from 'mongoose'
+import mongoose, { type ClientSession, type Model, type Types } from 'mongoose'
 
-export interface EnvironmentDocument extends Document {
+import type { ProjectChange } from '../contracts/management.js'
+
+export interface EnvironmentDocument {
+  _id: Types.ObjectId
   name: string
   key: string
 }
 
-export interface ProjectDocument extends Document {
+export interface ProjectDocument {
+  _id: Types.ObjectId
   name: string
   description: string
   owner: Types.ObjectId
   version: number
+  releaseRevision: number
   archived: boolean
   environments: EnvironmentDocument[]
   createdAt: Date
@@ -27,57 +32,58 @@ export interface ProjectModel extends Model<ProjectDocument> {
     projectId: Types.ObjectId,
     ownerId: Types.ObjectId,
     expectedVersion: number,
-    update: Record<string, unknown>,
+    change: ProjectChange,
+    session: ClientSession,
   ): Promise<ProjectDocument | null>
 }
 
-const environmentSchema = new mongoose.Schema<EnvironmentDocument>(
+const environmentSchema = new mongoose.Schema<EnvironmentDocument>({
+  name: { type: String, required: true, trim: true, minlength: 1, maxlength: 80 },
+  key: {
+    type: String,
+    required: true,
+    trim: true,
+    lowercase: true,
+    minlength: 1,
+    maxlength: 48,
+    match: /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/,
+  },
+})
+
+export const projectSchema = new mongoose.Schema<ProjectDocument, ProjectModel>(
   {
     name: { type: String, required: true, trim: true, minlength: 1, maxlength: 80 },
-    key: {
-      type: String,
-      required: true,
-      trim: true,
-      lowercase: true,
-      minlength: 1,
-      maxlength: 48,
-      match: /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/,
-    },
-  },
-  { _id: false },
-)
-
-const projectSchema = new mongoose.Schema<ProjectDocument, ProjectModel>(
-  {
-    name: { type: String, required: true, trim: true, minlength: 1, maxlength: 200 },
-    description: { type: String, trim: true, default: '' },
+    description: { type: String, trim: true, maxlength: 500, default: '' },
     owner: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     version: { type: Number, required: true, default: 1, min: 1 },
     archived: { type: Boolean, required: true, default: false },
-    environments: [environmentSchema],
+    releaseRevision: { type: Number, default: 0 },
+    environments: {
+      type: [environmentSchema],
+      validate: (rows: EnvironmentDocument[]) =>
+        rows.length > 0 && new Set(rows.map((e) => e.key)).size === rows.length,
+    },
   },
   { timestamps: { createdAt: 'createdAt', updatedAt: 'updatedAt' } },
 )
 
-projectSchema.index({ owner: 1, archived: 1 })
-projectSchema.index({ owner: 1, name: 1 })
-projectSchema.index({ 'environments.key': 1, owner: 1 })
+projectSchema.index({ owner: 1, archived: 1, createdAt: -1, _id: -1 })
 
 projectSchema.statics.listActive = async function (this: ProjectModel, ownerId, page, limit) {
   const skip = (page - 1) * limit
   const [items, total] = await Promise.all([
     this.find({ owner: ownerId, archived: false })
-      .sort({ createdAt: -1 })
+      .sort({ createdAt: -1, _id: -1 })
       .skip(skip)
       .limit(limit)
-      .lean<ProjectDocument[]>(),
+      .lean(),
     this.countDocuments({ owner: ownerId, archived: false }),
   ])
   return { items, total }
 }
 
 projectSchema.statics.findOwned = async function (this: ProjectModel, ownerId, projectId) {
-  return this.findOne({ _id: projectId, owner: ownerId }).lean<ProjectDocument | null>()
+  return this.findOne({ _id: projectId, owner: ownerId, archived: false }).lean()
 }
 
 projectSchema.statics.applyChange = async function (
@@ -85,14 +91,24 @@ projectSchema.statics.applyChange = async function (
   projectId,
   ownerId,
   expectedVersion,
-  update,
+  change,
+  session,
 ) {
+  const adding = change.type === 'addEnvironment'
   return this.findOneAndUpdate(
-    { _id: projectId, owner: ownerId, version: expectedVersion },
-    { ...update, $inc: { version: 1 } },
-    { new: true, lean: true },
-  ).exec() as Promise<ProjectDocument | null>
+    {
+      _id: projectId,
+      owner: ownerId,
+      archived: false,
+      version: expectedVersion,
+      ...(adding && { 'environments.key': { $ne: change.environment.key } }),
+    },
+    {
+      ...(adding
+        ? { $push: { environments: change.environment } }
+        : { $set: change.type === 'edit' ? change.fields : { archived: true } }),
+      $inc: { version: 1 },
+    },
+    { returnDocument: 'after', session, runValidators: true },
+  ).lean()
 }
-
-export const Project = mongoose.model<ProjectDocument, ProjectModel>('Project', projectSchema)
-export const Environment = mongoose.model<EnvironmentDocument>('Environment', environmentSchema)

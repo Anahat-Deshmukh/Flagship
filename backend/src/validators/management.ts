@@ -20,9 +20,11 @@ export const login = z.strictObject({ email, password })
 export const profile = z.strictObject({ name })
 
 export const createProject = z.strictObject({ name, description: description.default('') })
-export const projectParams = z.strictObject({
-  projectId: z.string().regex(/^[a-zA-Z0-9_-]{1,80}$/),
-})
+export const objectId = z
+  .string()
+  .regex(/^[a-fA-F0-9]{24}$/)
+  .toLowerCase()
+export const projectParams = z.strictObject({ projectId: objectId })
 const positiveNumber = z
   .string()
   .regex(/^[1-9]\d*$/)

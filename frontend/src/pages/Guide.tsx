@@ -5,7 +5,12 @@ import { Button } from '@/components/ui/button'
 
 async function probe(signal: AbortSignal) {
   const response = await fetch('/api/ready', { signal, cache: 'no-store' })
-  if (response.status === 503) throw new Error('Database unavailable')
+  if (response.status === 503) {
+    const { error } = await response.json()
+    throw new Error(
+      error?.code === 'TRANSACTIONS_REQUIRED' ? 'Replica set required' : 'Database unavailable',
+    )
+  }
   if (!response.ok || (await response.json()).status !== 'ready')
     throw new Error('Readiness check failed')
   return true
@@ -25,8 +30,8 @@ export default function Guide() {
           <a href="/#demo" className="text-blue-400 underline">
             local flag preview
           </a>{' '}
-          or run the development stack from a clone. This build includes the preview and database
-          connectivity. Persistent account and flag operations are pending the schema checkpoint.
+          or run the stack from a clone. The management API stores accounts, projects and flags in
+          MongoDB. The interactive preview stays local to your browser.
         </p>
         <h2>1. Install the workspaces</h2>
         <p>
@@ -36,12 +41,16 @@ export default function Guide() {
         <pre>npm ci{'\n'}cp -n backend/.env.example backend/.env</pre>
         <h2>2. Configure the API</h2>
         <p>
-          In backend/.env, set MONGODB_URI for a dedicated Flagship database. Generate a random
-          JWT_SECRET locally and keep it private. Leave CLIENT_URL set to http://localhost:5173 for
-          development.
+          In backend/.env, set MONGODB_URI for a dedicated database on Atlas or a MongoDB replica
+          set. Generate a random JWT_SECRET locally and keep it private. Leave CLIENT_URL set to
+          http://localhost:5173 for development.
         </p>
         <pre>openssl rand -hex 48</pre>
         <h2>3. Start and verify</h2>
+        <p>
+          For local MongoDB, run <code>npm run db:dev</code> with MongoDB Community Server
+          installed. It uses port 27941. Start the API and web app in a second terminal.
+        </p>
         <pre>npm run dev</pre>
         <p>
           Open the local site at http://localhost:5173. The check below requests /api/ready through
@@ -53,9 +62,11 @@ export default function Guide() {
               ? 'Checking database…'
               : status.isSuccess
                 ? 'API and MongoDB connected'
-                : status.error?.message === 'Database unavailable'
-                  ? 'Database unavailable'
-                  : 'Could not reach the readiness endpoint'}
+                : status.error?.message === 'Replica set required'
+                  ? 'Replica set required'
+                  : status.error?.message === 'Database unavailable'
+                    ? 'Database unavailable'
+                    : 'Could not reach the readiness endpoint'}
           </span>
           <Button
             size="sm"

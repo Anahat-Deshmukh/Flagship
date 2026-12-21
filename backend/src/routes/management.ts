@@ -5,9 +5,11 @@ import { limitRequests, protectWrites } from '../middleware/security.js'
 import { currentAccount, sessions } from '../middleware/session.js'
 import { accounts } from '../services/accounts.js'
 import * as input from '../validators/management.js'
+import type { GetModels } from '../models/index.js'
+import { releaseRoutes } from './releases.js'
 import { projectRoutes } from './projects.js'
 
-export function managementRoutes(env: Env, store: ManagementStore) {
+export function managementRoutes(env: Env, store: ManagementStore, models: GetModels) {
   const router = Router()
   const service = accounts(store)
   const session = sessions(env, service.current)
@@ -37,6 +39,8 @@ export function managementRoutes(env: Env, store: ManagementStore) {
     const { name } = input.profile.parse(req.body)
     res.json({ account: await service.rename(currentAccount(res).id, name) })
   })
-  router.use('/projects', session.requireAccount, projectRoutes(store))
+  const projects = projectRoutes(store)
+  projects.use('/:projectId', releaseRoutes(models))
+  router.use('/projects', session.requireAccount, projects)
   return router
 }

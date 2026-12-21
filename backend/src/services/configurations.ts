@@ -1,0 +1,122 @@
+import type { z } from 'zod'
+import type { Configuration } from '../models/configuration.js'
+import type { GetModels } from '../models/index.js'
+import { ApiError } from '../middleware/errors.js'
+import {
+  environment,
+  readProject,
+  record,
+  writeProject,
+  writableEnvironment,
+  type Scope,
+} from '../storage/scope.js'
+import { activeFlag, configView, stale } from './flags.js'
+import type { configurationEdit, rollback } from '../validators/releases.js'
+
+type Update = z.output<typeof configurationEdit> | z.output<typeof rollback>
+
+function findConfig(configs: Configuration[], id: string) {
+  const config = configs.find((c) => c.environment.equals(id))
+  if (!config) throw new ApiError(404, 'CONFIG_NOT_FOUND', 'Configuration not found.')
+  return config
+}
+
+export function configurations(getModels: GetModels) {
+  return {
+    async history(
+      scope: Scope,
+      flagId: string,
+      environmentId: string,
+      page: number,
+      limit: number,
+    ) {
+      const ctx = await readProject(getModels, scope)
+      const env = environment(ctx, environmentId)
+      const flag = await activeFlag(ctx, flagId)
+      const current = findConfig(flag.configurations, environmentId)
+      const filter = { project: ctx.project._id, flag: flagId, 'snapshot.environment': env._id }
+      const { FlagVersion } = ctx.models
+      const [rows, total] = await Promise.all([
+        FlagVersion.find(filter)
+          .sort({ 'snapshot.version': -1 })
+          .skip((page - 1) * limit)
+          .limit(limit)
+          .lean(),
+        FlagVersion.countDocuments(filter),
+      ])
+      return {
+        current: configView(current),
+        items: rows.map((row) => ({
+          ...configView(row.snapshot),
+          supersededAt: row.supersededAt,
+          supersededBy: row.actor,
+        })),
+        page,
+        limit,
+        total,
+      }
+    },
+
+    change(scope: Scope, flagId: string, environmentId: string, update: Update) {
+      return writeProject(getModels, scope, async (ctx) => {
+        const { project, models, session } = ctx
+        const env = writableEnvironment(ctx, environmentId, update.confirmProduction)
+        const flag = await activeFlag(ctx, flagId, session)
+        const before = findConfig(flag.configurations, environmentId)
+        if (before.version !== update.version) throw stale()
+        const parent = { project: project._id, flag: flag._id }
+        let after: Configuration
+        if ('targetVersion' in update) {
+          const previous = await models.FlagVersion.findOne({
+            ...parent,
+            'snapshot.environment': env._id,
+            'snapshot.version': update.targetVersion,
+          })
+            .session(session)
+            .lean()
+          if (!previous) throw new ApiError(404, 'VERSION_NOT_FOUND', 'Version not found.')
+          after = { ...previous.snapshot, version: before.version + 1 }
+        } else {
+          const { enabled, rollout, onValue, offValue, fallbackValue, allowlist, blocklist } =
+            update
+          after = {
+            environment: env._id,
+            version: before.version + 1,
+            enabled: enabled ?? before.enabled,
+            rollout: rollout ?? before.rollout,
+            onValue: onValue ?? before.onValue,
+            offValue: offValue ?? before.offValue,
+            fallbackValue: fallbackValue ?? before.fallbackValue,
+            allowlist: allowlist ?? before.allowlist,
+            blocklist: blocklist ?? before.blocklist,
+          }
+        }
+
+        const result = await models.Flag.updateOne(
+          {
+            _id: flagId,
+            project: project._id,
+            archived: false,
+            configurations: { $elemMatch: { environment: env._id, version: update.version } },
+          },
+          { $set: { 'configurations.$': after } },
+          { session, runValidators: true },
+        )
+        if (result.modifiedCount !== 1) throw stale()
+        await new models.FlagVersion({ ...parent, snapshot: before, actor: project.owner }).save({
+          session,
+        })
+        const action =
+          'targetVersion' in update ? 'configuration.rolled_back' : 'configuration.updated'
+        await record(ctx, {
+          action,
+          environmentId: env._id,
+          resource: flagId,
+          before: configView(before),
+          after: configView(after),
+        })
+        return configView(after)
+      })
+    },
+  }
+}

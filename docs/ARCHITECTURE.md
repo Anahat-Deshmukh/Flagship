@@ -2,15 +2,15 @@
 
 ## Running foundation
 
-React handles the landing page and local preview. Changing a preview setting updates React state for that environment. Nothing is sent to a database. The lazy-loaded guide runs a TanStack Query readiness request. Vite forwards /api to Express during local development. The deployed design uses a single origin and a Vercel Function.
+React handles the landing page and local preview. Changing a preview setting updates React state for that environment. Nothing is sent to a database. The lazy-loaded guide runs a TanStack Query readiness request. Vite forwards /api to Express during local development. The deployment plan uses a single origin and a Vercel Function.
 
 Express applies Helmet, an exact CORS origin, rate limits, a 32 KB JSON limit and a centralized error response. The health endpoint requires no database. Readiness pings MongoDB using a cached Mongoose connection. A failed first handshake releases the pending connection so another request can retry. Only the local entry point starts a listener.
 
-## Management integration after the first handoff
+## Management API
 
-The [store contract](../backend/src/contracts/management.ts) describes values returned to services without imposing a MongoDB layout. Supply the real store as the third argument of createApp in backend/src/index.ts once reviewed models are available. Make that dependency required at integration. Management routes use /api/manage so browser-specific write checks do not affect external server callers. The session middleware verifies a short-lived JWT and reloads the account before handling a protected request. Account output is explicitly projected.
+The composition root creates the database provider and Express app. The lazy provider binds all models to one connection and waits for the indexes. The [management store](../backend/src/storage/management.ts) implements the [contract](../backend/src/contracts/management.ts). Its public projections strip secret fields and return string IDs and ISO timestamps. Session middleware verifies the cookie and reloads the account before protected operations.
 
-Map only validated input to database operations. The store must create each project together with its default environments, bind updates to an owner and a current version, and distinguish missing resources from stale edits without disclosing another owner's data. Management routes are deliberately unmounted in this checkpoint.
+The API mounts at /api/manage. Strict Zod parsing precedes service operations. The [project scope helpers](../backend/src/storage/scope.ts) enforce active ownership and environment membership. Release writes, history and audit use MongoDB transactions. See [database design](DATABASE.md) for consistency, index coverage and scaling limits.
 
 ## Intended data flow
 
@@ -31,19 +31,9 @@ flowchart LR
     Store --> DB[("MongoDB Atlas")]
 ```
 
-## Model requirements for Code0 1
+## Evaluation boundary
 
-These are domain relationships and access requirements. The candidate decides the persistence design and indexes.
-
-- A user owns projects. Public accounts must exclude authentication material. The login path needs a normalized email lookup and a password hash.
-- A project has a distinct identifier and starts with Development, Staging and Production. Custom environments are local to that project. Archive hides a project from operations and evaluations.
-- A boolean feature flag has one project-wide key and metadata. Its enabled state, rollout, explicit users, targeting rules and on/off values vary independently by environment.
-- A flag configuration has a current version and a restorable history. A rollback creates a fresh version. Concurrent writes must check the version the client last read.
-- An evaluation key authorizes one environment. Issuance returns the raw secret once. Only a digest and safe metadata may persist.
-- An audit entry describes the actor, action, project, relevant environment, resource, safe before/after values and time.
-- Evaluation counts, if included, must be aggregated with bounded retention. Playground traffic never counts as real traffic.
-
-See [checkpoint 1](CODE0.md) for expected deliverables. Select a consistent approach to project creation, config version updates and corresponding audit writes. Document any replica set dependency. No collections or indexes are provisioned by the foundation.
+The [engine contract](../backend/src/engine/contracts.ts) shares the public evaluation types with the server SDK. Future adapters must resolve an active project and stable environment ID before passing plain data into the evaluator. Bucket assignment, rule matching and HTTP evaluation are pending the next checkpoints.
 
 ## Ownership and errors
 

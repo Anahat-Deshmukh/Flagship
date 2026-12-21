@@ -1,75 +1,51 @@
-# MongoDB Schema Design and Indexing
+# MongoDB schema design and indexing
 
-This document describes the Mongoose models, document relationships, indexes, and the consistency strategy for the Flagship persistence layer.
+The candidate's original Code0 draft is preserved in `284187d`. This document describes the integrated models in [backend/src/models](../backend/src/models). Use a fresh dedicated database. No migrations have run. A database already populated from the draft would need a separately reviewed migration for IDs, flag settings and indexes.
 
-## Model Summary
+## Model summary
 
-| Collection | Key Fields | Isolation |
-| ---------- | ---------- | ---------- |
-| **users** | `_id`, `name`, `email`, `passwordHash`, `createdAt`, `updatedAt` | Global — email is globally unique (normalized lowercase). |
-| **projects** | `_id`, `name`, `description`, `owner`, `version`, `archived`, `createdAt`, `updatedAt` | Per-owner — every query binds `ownerId`. Archived projects are excluded from active list views. |
-| **environments** | `_id`, `name`, `key`, `projectId` | Local to a project — key uniqueness enforced within one project only; projects own their environments. |
-| **flags** | `_id`, `projectId`, `environmentId`, `key`, `name`, `enabled`, `rollout`, `onValue`, `offValue`, `version`, `archived`, `createdAt`, `updatedAt` | Composite isolation — `(projectId, environmentId)` defines the flag’s scope; compound unique index on `(projectId, key)` prevents duplicate flag keys within a project. |
-| **audits** | `_id`, `actor`, `action`, `projectId`, `environmentId`, `resource`, `beforeValue`, `afterValue`, `timestamp` | Per-action — each record captures the actor and parent resources at write time. |
+| Collection   | Data and isolation                                                                                                                                                                                                                                                         |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| users        | Normalized lowercase email, display name and bcrypt password hash. Ordinary queries exclude the hash. Only the credential lookup selects it.                                                                                                                               |
+| projects     | Owner ID, name, description, archive marker, edit version and embedded environments. Each environment has its own generated ObjectId, name and project-local key.                                                                                                          |
+| flags        | One shared definition per project/key, metadata, archive marker, metadata version and one embedded configuration per environment. Each configuration holds a stable environment ID, its own version, switch, rollout, on/off and fallback values, allowlist and blocklist. |
+| flagversions | Previous configuration snapshots, scoped to a project, flag and environment. Records include the actor who superseded the version and the time. The current version lives in the flag.                                                                                     |
+| apikeys      | Project and embedded environment IDs, key name, public prefix, hidden SHA-256 digest, creation time and revocation time. The server issues each random secret once.                                                                                                        |
+| audits       | Actor ID, project ID, optional environment ID, action, resource ID, explicitly constructed before/after values and timestamp. Key events use metadata only.                                                                                                                |
 
-## Document Relationships
+Mongoose stores dates as BSON dates. The API serializes them as ISO strings. The management adapter exposes IDs as strings. There is no standalone Environment collection. Environment IDs reference subdocuments. Mongoose references describe relationships and do not provide foreign-key enforcement. Attribute rules and evaluation metrics have not been implemented. Any future metrics must aggregate actual evaluations with bounded retention and exclude simulations.
 
-| From → To | Type | Enforcement |
-| --------- | ---- | ----------- |
-| `projects.owner → users._id` | Reference (`ref: 'User'`), required | MongoDB FK-style validation; application layer ensures an owner exists before project creation. |
-| `flags.project → projects._id` | Reference (`ref: 'Project'`), required | Indexed; enforcement at write time via compound unique index. |
-| `flags.environment → environments._id` | Reference (`ref: 'Environment'`), required | Indexed; scoped to one environment per flag. |
-| `environments.project → projects._id` | Embedded sub-document within project | Part of the `environments` array on the Project document; lifecycle tied to the parent. |
-| `audits.projectId → projects._id` | Reference (`ref: 'Project'`), required | Indexed; every audit entry is traceable to a project. |
-| `audits.environmentId → environments._id` | Reference (`ref: 'Environment'`), nullable | When an audit concerns a specific environment, otherwise `null`. |
+## Constraints and updates
 
-## Indexing Decisions and Query Justification
+- The application creates the three environments and their parent in a single insert. A project edit matches owner, active state and expected version. Environment creation additionally requires that no existing embedded key matches. A document validator catches duplicates on creation. A multikey unique index would not enforce distinct keys inside a single project's array.
+- The service creates disabled configurations for every existing environment when adding a flag. Adding an environment also updates all flags in the project, including archived flags. These writes share a transaction. New settings start at version 1 and remain disabled until explicitly enabled.
+- A release transaction updates the internal project releaseRevision to serialize with environment creation and archive. It checks the owner, active state and relevant environment membership. This does not change the client-visible project edit version. This simple strategy trades concurrent writes within one project for consistent state across collections.
+- A metadata edit checks flag.version. A configuration edit checks both environment ID and configuration version in one array element, replaces only that element and appends the superseded snapshot and audit event in the same transaction. Rollback copies a historical snapshot into a new version. History is append-only through the application. Restrict direct database access separately.
+- The unique flag index covers archived definitions. Archival reserves the key for restoration. The active lookup excludes archived flags. An attempt to reuse the key returns 409. Another project may use the same key.
+- Project and environment ownership are checked in the application. A missing or inaccessible resource returns 404. A stale write returns 409. A failed transaction leaves no partial configuration, version or audit update.
+- Key rotation revokes the previous credential and creates the replacement in one transaction. Listing keys never selects the digest. Key-based authentication is a later checkpoint.
 
-| Collection | Index | Query Pattern | Rationale |
-| ---------- | ----- | ------------- | --------- |
-| **users** | `{ email: 1 }` (unique) | `findCredential(email)` — login path | MongoDB enforces uniqueness at write time. Concurrent duplicate-email inserts raise a duplicate-key error that the store translates to `null` from `createAccount`. |
-| **users** | `{ email: 1, version: 1 }` (compound, optional) | Future-versioned credential queries not needed at launch. Kept simple. |
-| **projects** | `{ owner: 1, archived: 1 }` | `listProjects(ownerId)` — filter non-archived, scope to owner | Allows the active-project list to skip archived documents in a single index intersection; every project query binds `ownerId`. |
-| **projects** | `{ owner: 1, name: 1 }` | `findOwned(ownerId, projectId)` — ownership lookup + project-name match | Fast path for the common ownership-scoped lookup; avoids a collection scan when the caller already knows the owner. |
-| **projects** | `{ 'environments.key': 1, owner: 1 }` | Environment key lookup within a project | Environments are local to a project; this index speeds up `projectEnvironments.findOne({ key })` when the owner is known. |
-| **flags** | `{ project: 1, key: 1 }` (unique) | `findByProjectKey(projectId, key)` — resolve an active flag by project and key | The single most critical constraint. Prevents duplicate feature flag keys within a project, even under concurrent writes. MongoDB’s unique index serialises the insert, and a duplicate raises an error that the service translates to a 409 `DUPLICATE_KEY` (or the management contract’s `duplicateEnvironment`-style handling). |
-| **flags** | `{ environment: 1, key: 1 }` | List/search flags for a given environment | Flags vary independently by environment; this index supports listing/searching flags scoped to one environment. |
-| **flags** | `{ project: 1, key: 1, archived: 1 }` | Exclude archived flags from active flag queries | Compound with the unique index allows archived flags to coexist with active keys (same key, different archived state) while keeping active queries efficient. |
-| **flags** | `{ environment: 1, archived: 1 }` | Page flags by environment newest first | Supports `findByEnvironment` pagination sorted by creation time. |
-| **audits** | `{ actor: 1, projectId: 1 }` | Find audit entries by actor and project | Enables admin / debugging views of "what did this user do in this project". |
-| **audits** | `{ projectId: 1, actor: 1 }` | Reverse order — actor first, then project | Supports both query patterns without needing a collection scan. |
+## Index definitions
 
-## Project and Environment Isolation
+The application binds the schemas to the cached Mongoose connection. It waits for [model initialization](<https://mongoosejs.com/docs/api/model.html#Model.init()>) before handling data requests. MongoDB also creates its standard unique _id index on each collection. In the table below, a leading minus means descending order.
 
-- **Ownership**: Every project is bound to a `User` via `owner`. All CRUD operations in the management routes receive the authenticated `account.id` as `ownerId`. The `findOwned` static method enforces that a project returned is owned by the requesting user; otherwise `null` is returned (the same 404 shown for missing projects — see `management.ts` contract).
-- **Archived state**: A project or flag can be set `archived: true`. Archived projects are automatically excluded from `listActive` and active-flag queries. The archive flag is a soft-delete — the document remains, audit entries are retained, and restoration is possible by setting `archived: false`.
-- **Environment independence**: Environments are local to a project. A flag’s `environment` reference points to an Environment document that lives inside the owning project’s `environments` array. Changing an environment in one project does not affect another project’s environments. The `Environment` standalone model exists for cases where a flag needs to reference an environment without the full Project context.
+| Collection   | Fields in order                                                | Why                                                                                                               |
+| ------------ | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| users        | email, unique                                                  | Login by canonical email and rejection of duplicate registrations.                                                |
+| projects     | owner, archived, -createdAt, -_id                              | Page current projects in a stable order. Single-project lookup already has _id.                                   |
+| flags        | project, key, unique                                           | Resolve one definition and enforce uniqueness under concurrent creation.                                          |
+| flags        | project, archived, -createdAt, -_id                            | Page active or archived flags by date in either direction.                                                        |
+| flags        | project, archived, name, _id                                   | Stable alphabetical sorting. Literal substring search and tag filters can still scan the project's matching rows. |
+| flagversions | project, flag, snapshot.environment, -snapshot.version, unique | Resolve one prior version or page the history newest first.                                                       |
+| apikeys      | digest, unique                                                 | Support a single-key lookup. Revocation and parent status still require a service check.                          |
+| apikeys      | project, environment, -createdAt, -_id                         | List scoped key metadata in creation order.                                                                       |
+| audits       | projectId, -timestamp, -_id                                    | Newest activity across all environments.                                                                          |
+| audits       | projectId, environmentId, -timestamp, -_id                     | Newest activity filtered to one environment.                                                                      |
 
-## Timestamp Management
+The draft's extra project/key/archive index, single-field project flag index and actor-first audit indexes do not serve an additional query here. The application never drops obsolete indexes automatically.
 
-- All five schemas use Mongoose `timestamps: true`, which auto-populates `createdAt` and `updatedAt` as UTC ISO strings.
-- The `Audit` model only exposes `timestamp` (it uses `['createdAt']` to avoid a duplicate `updatedAt` field, since audits are append-only).
-- Version increments on Project are handled atomically via `findOneAndUpdate` with `$inc: { version: 1 }`. The update only succeeds when the current `version` matches the client-supplied `expectedVersion`; otherwise MongoDB returns `null` (stale write detection).
+## Operational limits
 
-## Prevention of Duplicate Feature Flag Keys
+Management requires [transaction-capable MongoDB](https://www.mongodb.com/docs/manual/core/transactions-production-consideration/). Use Atlas or a replica set. The optional local helper is a single development node. Run operations inside each [Mongoose transaction](https://mongoosejs.com/docs/transactions.html) sequentially. Environments are expected to be few. Adding an environment updates every flag, and embedding configurations increases document size. Revisit this design for projects with very large environment counts or heavy concurrent writes.
 
-- The compound unique index `{ project: 1, key: 1 }` on the `Flag` collection is the sole enforcement mechanism. It applies at the MongoDB storage layer, so even with concurrent requests, only one document with the same `(project, key)` pair can exist.
-- Application-side duplicate detection is **not** required because MongoDB’s unique index serialises writes to that key combination. If two requests race, the second receives a `MongoServerError: E11000 duplicate key error`, which the service layer catches and maps to a `409` conflict response consistent with the management contract (`duplicateEnvironment` pattern).
-- Archived flags can share a key with an active flag because the compound index includes `archived: 1` (see `{ project: 1, key: 1, archived: 1 }`). This allows a flag to be re-used after archival without violating uniqueness.
-
-## TypeScript Compatibility
-
-- All schemas are typed via Mongoose’s generic parameters: `mongoose.Schema<TDocument, TModel>`.
-- Interface definitions (`UserDocument`, `ProjectDocument`, `FlagDocument`, `EnvironmentDocument`, `AuditRecord`) mirror the contract interfaces from `backend/src/contracts/management.ts` (Account, Project, Environment) and extend them with persistence fields (`_id`, `version`, timestamps).
-- The `static` methods return `Promise<...>` typed to the interface, so callers get full type safety without casting.
-- Running `npm run typecheck -w backend` will validate that the model exports match the expected shapes.
-
-## Verification Checklist
-
-- [ ] Run `npm run typecheck -w backend` — all model interfaces compile without errors.
-- [ ] Run `npm run lint` — no lint violations in the model files.
-- [ ] Run `npm run format:check` — files are prettier-formatted.
-- [ ] Index rationale documented per collection (above).
-- [ ] Compound unique index on `(project, key)` tested manually (or via a one-off integration) to confirm duplicate-key rejection.
-- [ ] Ownership isolation confirmed: querying a project with a foreign `ownerId` returns `null`.
-- [ ] Archived state exclusion confirmed: `listActive` with `archived: false` omits archived documents.
+See [verification results](../TESTING.md) for the disposable database checks.

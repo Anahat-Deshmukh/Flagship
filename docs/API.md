@@ -4,10 +4,10 @@ Use the same origin as the web app. Development requests under /api on port 5173
 
 ## Available now
 
-| Method and path | Response                                                                     |
-| --------------- | ---------------------------------------------------------------------------- |
-| GET /api/health | 200 with status ok if the process is responding                              |
-| GET /api/ready  | 200 with status ready after a MongoDB ping, or 503 with DATABASE_UNAVAILABLE |
+| Method and path | Response                                                                                       |
+| --------------- | ---------------------------------------------------------------------------------------------- |
+| GET /api/health | 200 with status ok if the process is responding                                                |
+| GET /api/ready  | 200 with status ready after replica set or Atlas connectivity and model initialization, or 503 |
 
 See [OpenAPI](openapi.json) for the current endpoints. Responses use no-store. Errors have an error object with code, message and optional fields. JSON input is limited to 32 KB. Rate limit violations return 429.
 
@@ -16,11 +16,11 @@ curl -i http://localhost:5173/api/health
 curl -i http://localhost:5173/api/ready
 ```
 
-## Management contract pending Code0 1
+## Management API
 
-The [management router](../backend/src/routes/management.ts) is prepared under /api/manage. Until a ManagementStore is supplied it remains unmounted, so these paths currently return 404. The following table is for integration.
+The [management router](../backend/src/routes/management.ts) is mounted under `/api/manage`. The table uses paths relative to this prefix.
 
-| Method and relative path                | JSON input or query             | Intended success                       |
+| Method and relative path                | JSON input or query             | Success                                |
 | --------------------------------------- | ------------------------------- | -------------------------------------- |
 | POST /auth/register                     | name, email, password           | 201, public account and session cookie |
 | POST /auth/login                        | email, password                 | 200, public account and session cookie |
@@ -36,7 +36,37 @@ The [management router](../backend/src/routes/management.ts) is prepared under /
 
 All management writes require application/json, an Origin matching CLIENT_URL and X-Flagship-Client set to web. Passwords require at least 12 characters and at most 72 UTF-8 bytes. Email and environment keys are normalized to lowercase. The browser uses a one-hour HttpOnly SameSite=Lax cookie with Secure in production. Logout clears the local cookie. A copied token remains valid until expiry while the account exists.
 
-An absent or expired session returns 401. A failed origin or custom header check returns 403. Missing, archived or inaccessible projects return 404. Stale project versions, duplicate accounts and duplicate environment keys return 409. The service passes the signed-in owner to every project operation. The MongoDB adapter must enforce those conditions in the actual query.
+An absent or expired session returns 401. A failed origin or custom header check returns 403. Missing, archived or inaccessible projects return 404. Stale project versions, duplicate accounts and duplicate environment keys return 409. The service passes the signed-in owner to every project operation. The MongoDB adapter includes the owner and active state in project queries.
+
+## Release management
+
+All paths below are relative to `/api/manage/projects/{projectId}` and require the session cookie. IDs are 24 hexadecimal characters. Collection responses include items, total, page and limit. Page starts at 1 and limit defaults to 20 with a maximum of 100.
+
+| Method and path                                            | Input                                                      | Result                                                                               |
+| ---------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| GET /flags                                                 | Optional q, tag, archived, environmentId, enabled and sort | Flag page. Enabled filtering requires environmentId. Sort by newest, oldest or name. |
+| POST /flags                                                | key, name, optional description and tags                   | 201 with a disabled configuration per environment                                    |
+| GET /flags/{flagId}                                        | None                                                       | Shared metadata and current configurations, including archived definitions           |
+| PATCH /flags/{flagId}                                      | Flag version and at least one of name, description or tags | Updated metadata and incremented flag version                                        |
+| POST /flags/{flagId}/archive or /restore                   | Flag version                                               | Updated definition. An archived key remains reserved.                                |
+| PATCH /flags/{flagId}/environments/{environmentId}         | Configuration version and changed settings                 | Updated configuration                                                                |
+| GET /flags/{flagId}/environments/{environmentId}/history   | Page parameters                                            | Current configuration and prior versions newest first                                |
+| POST /flags/{flagId}/environments/{environmentId}/rollback | Current configuration version and targetVersion            | Historical values with a new version                                                 |
+| GET /environments/{environmentId}/keys                     | Page parameters                                            | Metadata for active and revoked keys                                                 |
+| POST /environments/{environmentId}/keys                    | name                                                       | 201 with key metadata and one-time secret                                            |
+| POST /environments/{environmentId}/keys/{keyId}/rotate     | Empty object                                               | 201 with replacement metadata and one-time secret                                    |
+| POST /environments/{environmentId}/keys/{keyId}/revoke     | Empty object                                               | 204 on revocation                                                                    |
+| GET /audit                                                 | Optional environmentId and page parameters                 | Activity page newest first                                                           |
+
+For production configuration edits, rollbacks and key changes, include `confirmProduction: true`. Archiving or restoring a flag with its production switch on also needs confirmation. The client must ask for it explicitly. A missing confirmation returns 409. Keys cannot authenticate management requests.
+
+Each configuration has its own version independent of metadata. For example, send this body to the environment PATCH endpoint for an initial development edit.
+
+```json
+{ "version": 1, "enabled": true, "rollout": 12.5, "allowlist": ["early-user"] }
+```
+
+Rollout accepts 0 through 100 with at most two decimal places. Other editable fields are onValue, offValue, fallbackValue and blocklist. Attribute rules are pending. A stale version returns 409. Reload the current state before retrying. Stored percentages are settings only. No user assignment is calculated in this phase.
 
 ## Evaluation contract for a later phase
 

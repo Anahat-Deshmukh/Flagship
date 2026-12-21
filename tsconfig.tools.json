@@ -1,4 +1,10 @@
 {
   "extends": "./tsconfig.base.json",
-  "include": ["vitest.config.ts", "playwright.config.ts", "frontend/vite.config.ts", "api/**/*.ts"]
+  "include": [
+    "vitest.config.ts",
+    "playwright.config.ts",
+    "frontend/vite.config.ts",
+    "api/**/*.ts",
+    "backend/scripts/**/*.ts"
+  ]
 }
