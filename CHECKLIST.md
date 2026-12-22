@@ -22,29 +22,29 @@ Mark items only after verifying them. See [the plan](docs/PLAN.md) for acceptanc
 - [x] Define the [typed evaluation and rollout interfaces](backend/src/engine/contracts.ts).
 - [x] Code0 2 rollout implementation independently reviewed and integrated. See [session evidence and verification](CODE0_EXPERIENCE.md#2-deterministic-feature-rollout-engine-implementation).
 - [x] Verify session-protected single-user previews, consistent percentage validation, precedence and safe fallback.
-- [ ] **Current stop — Code0 3**. Candidate validates targeting and debugs edge cases. Review and verify.
+- [x] Code0 3 reported complete. Review the targeting plan and independently implement and test rule validation and matching.
 - [x] Integrate release audit and configuration rollback with the management API.
-- [ ] Connect attribute rules to the evaluator, then integrate external endpoints and bounded metrics.
-- [ ] **Pause for Code0 4**. Candidate reviews API key authentication and isolation. Resolve findings and verify.
+- [x] Connect attribute rules to the evaluator, then integrate external endpoints and bounded metrics.
+- [x] Code0 4 reported complete. Review the security plan, address findings and verify [key isolation](docs/KEY_REVIEW.md).
 
 ## 4. Web console
 
-- [ ] Landing, account and protected application shell with project and environment switching.
-- [ ] Flag table, filters, history, edit screens, production confirmation and rollout playground.
-- [ ] Overview, metrics, audit, keys, developer documentation, settings and responsive navigation.
+- [x] Landing, account and protected application shell with project and environment switching.
+- [x] Flag table, filters, history, edit screens, production confirmation and rollout playground.
+- [x] Overview, metrics, audit, keys, developer documentation, settings and responsive navigation.
 
 ## 5. SDK and demo
 
-- [ ] Server SDK with timeouts and fallbacks, idempotent development seed and restricted storefront.
-- [ ] Verify theme, checkout, beta and premium changes for synthetic users through actual evaluation.
+- [x] Server SDK with timeouts and fallbacks, idempotent development seed and restricted storefront.
+- [x] Verify theme, checkout, beta and premium changes for synthetic users through actual evaluation.
 
 ## 6. Testing and refinement
 
-- [ ] **Pause for Code0 5**. Candidate authors and debugs automated tests.
-- [ ] Independently run all suites, inspect security boundaries and responsive layouts, measure build and fix defects.
+- [x] Code0 5 reported complete. Review the test plan and independently create and debug the missing suites.
+- [x] Independently run all suites, inspect security boundaries and responsive layouts, measure build and fix defects.
 
 ## 7. Delivery
 
-- [ ] Complete docs, OpenAPI, screenshots, test results and genuine Code0 records.
-- [ ] Verify deployment configuration, production builds, clean clone and staged files.
+- [x] Complete docs, OpenAPI, screenshots, test results and genuine Code0 records.
+- [x] Verify deployment configuration, production builds, clean clone and staged files.
 - [ ] Only with authorization, push and deploy. Check remote workflows and document observed URLs.

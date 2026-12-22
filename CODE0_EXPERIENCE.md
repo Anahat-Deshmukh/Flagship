@@ -1,6 +1,6 @@
 # Frigga Cloud Code0 experience
 
-Activity 1 was reported complete by the candidate. The original handoff is preserved in Git. Separate evidence from the Code0 session and independent integration checks appears below. The Activity 2 rollout handoff has been independently verified. Activities 3–5 remain pending.
+The candidate reported completion of all five activities and authorized continued development without additional stops. Git preserves implementation handoffs for 1 and 2. For 3–5 the available evidence at `adc8e21` included saved Code0 plans and the candidate's reports. There were no corresponding implementation diffs or candidate test outputs in that handoff. The original review notes below capture their status at the time. The tables distinguish subsequent independent work by Codex. Unknown prompt text, candidate edits and extension-run results remain pending evidence.
 
 ## 1. MongoDB schema design and indexing review
 
@@ -174,46 +174,52 @@ The original rollout implementation, prompt and session evidence are preserved i
 
 **Status at the first review of `711ed0f`** — Implementation pending. Code0 had submitted a plan for approval. It identified two cases to verify. A missing attribute must never satisfy `notEquals`, and a first match returning `false` must stop the search. The working tree was clean and contained no `backend/src/engine/targeting.ts`. The [independent baseline checks](TESTING.md#before-activity-3-integration) cover the existing evaluator only.
 
-| Field                             | Record  |
-| --------------------------------- | ------- |
-| Development activity              | Pending |
-| Problem statement                 | Pending |
-| Actual Code0 prompt used          | Pending |
-| Code0 assistance received         | Pending |
-| Changes made independently        | Pending |
-| Verification performed            | Pending |
-| Actual test result                | Pending |
-| Final outcome                     | Pending |
-| Relevant Git commit, if available | Pending |
+### Independent follow-up
+
+| Field                               | Record                                                                                                                                                                           |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Development activity                | Targeting rule validation and edge-case debugging. Candidate reported complete.                                                                                                  |
+| Problem statement                   | Protect the evaluation order when attributes are absent, unsafe or mistyped and when matching rules overlap.                                                                     |
+| Actual Code0 prompt used            | Pending evidence.                                                                                                                                                                |
+| Code0 assistance received           | The saved targeting plan identified missing attributes with notEquals and preserving the first false match. Further session details and candidate edits are pending evidence.    |
+| Changes made independently by Codex | Implemented the [parser and matcher](backend/src/engine/targeting.ts), connected validation, persistence, preview, rollback and the [editor](frontend/src/pages/RuleEditor.tsx). |
+| Verification performed by Codex     | Exercised all six operators, strict types, invalid names, false-first matching, stored rules, a 10,000-user preview and history.                                                 |
+| Actual test result                  | Engine and API cases passed in the 41-test run. Browser checks also verified the demo shopper rules. Candidate and extension results remain unverified.                          |
+| Final outcome                       | Ordered targeting works in the preview and external evaluation paths.                                                                                                            |
+| Relevant independent commits        | `c040be0`, `0ba12c3`                                                                                                                                                             |
 
 ## 4. API key authentication and resource isolation review
 
 **Planning evidence only** — Code0's management security plan flagged copied sessions remaining valid after logout and per-instance authentication rate limits. The plan deferred evaluation key isolation checks until the bearer routes exist. The proposed fixes and runtime checks remain unverified. No `docs/KEY_REVIEW.md` was present at this review.
 
-| Field                             | Record  |
-| --------------------------------- | ------- |
-| Development activity              | Pending |
-| Problem statement                 | Pending |
-| Actual Code0 prompt used          | Pending |
-| Code0 assistance received         | Pending |
-| Changes made independently        | Pending |
-| Verification performed            | Pending |
-| Actual test result                | Pending |
-| Final outcome                     | Pending |
-| Relevant Git commit, if available | Pending |
+### Independent follow-up
+
+| Field                               | Record                                                                                                                                                                                                                |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Development activity                | API key authentication and resource isolation review. Candidate reported complete.                                                                                                                                    |
+| Problem statement                   | Keep sessions and environment credentials independent across owners, environments and application instances.                                                                                                          |
+| Actual Code0 prompt used            | Pending evidence.                                                                                                                                                                                                     |
+| Code0 assistance received           | The management security plan raised logout replay and per-instance authentication throttling. The plan deferred bearer checks. Further session details and candidate edits are pending evidence.                      |
+| Changes made independently by Codex | Added [shared session revocation](backend/src/middleware/session.ts), shared login budgets and [scoped key authentication](backend/src/middleware/evaluation.ts). Wrote the [independent review](docs/KEY_REVIEW.md). |
+| Verification performed by Codex     | Tested two instances, two accounts, separate environment keys, archive, rotation, revocation, strict request context and both evaluation routes.                                                                      |
+| Actual test result                  | Supertest cases passed, including copied-cookie rejection after logout and a shared 429 on attempt 16. Candidate and extension results remain unverified.                                                             |
+| Final outcome                       | Management and evaluation boundaries were verified locally. Hosted proxy behavior remains unverified.                                                                                                                 |
+| Relevant independent commits        | `c040be0`                                                                                                                                                                                                             |
 
 ## 5. Automated test creation and debugging
 
 **Handoff review** — The candidate reported completion. Code0's saved plan proposed `backend/tests/engine.test.ts`, `backend/tests/api.test.ts`, a disposable database helper and CI setup. It explicitly left targeting and bearer evaluation coverage open. The review found no test files or changes to CI. The [independent checks](TESTING.md#storage-and-test-discovery-review) confirmed that both runners found no tests. Activity 5 acceptance remains pending.
 
-| Field                             | Record  |
-| --------------------------------- | ------- |
-| Development activity              | Pending |
-| Problem statement                 | Pending |
-| Actual Code0 prompt used          | Pending |
-| Code0 assistance received         | Pending |
-| Changes made independently        | Pending |
-| Verification performed            | Pending |
-| Actual test result                | Pending |
-| Final outcome                     | Pending |
-| Relevant Git commit, if available | Pending |
+### Independent follow-up
+
+| Field                               | Record                                                                                                                                                                                                                       |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Development activity                | Automated test creation and debugging. Candidate reported complete.                                                                                                                                                          |
+| Problem statement                   | Prove the release lifecycle on isolated data through the API, SDK and UI.                                                                                                                                                    |
+| Actual Code0 prompt used            | Pending evidence.                                                                                                                                                                                                            |
+| Code0 assistance received           | The saved test plan proposed engine and API tests, disposable MongoDB and CI. It left targeting and bearer coverage open. Further session details and candidate edits are pending evidence.                                  |
+| Changes made independently by Codex | Authored Vitest, Supertest, Testing Library and Playwright suites, the disposable test runner and CI. Corrected the DOM testing dependency, browser choice, profile locator, store cache invalidation and light theme class. |
+| Verification performed by Codex     | Ran the workspace checks, fresh installation, real SDK integration and browser workflows. See [verification record](TESTING.md).                                                                                             |
+| Actual test result                  | 41 Vitest and four Chromium tests passed locally. Four Chromium tests also passed against a locally packaged Vercel function. Candidate and extension results remain unverified.                                             |
+| Final outcome                       | All requested local suites have executable coverage. No remote CI result is claimed.                                                                                                                                         |
+| Relevant independent commits        | `c040be0`, `0ba12c3`, `80ce4f0`, `8deb31e`, `9e13d04`                                                                                                                                                                        |

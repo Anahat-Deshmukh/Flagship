@@ -1,5 +1,38 @@
 # Verification record
 
+## Current MVP results on 21 December 2026
+
+These results supersede the earlier phase snapshots below. All current results are local, from independent verification with Node 24.6.0, npm 11.5.1, MongoDB Community Server 8.2.1 and Playwright Chromium on macOS.
+
+| Check                                                       | Observed result                                                                                                                                                                                                                                                               |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Fresh local clone                                           | At `80ce4f0`, root `npm ci --legacy-peer-deps=false --prefer-offline --no-fund` installed 544 packages and reported zero known vulnerabilities. The clone passed type checking, lint, formatting, 41 Vitest tests and four browser tests. Git status was clean after the run. |
+| `npm run typecheck`, `npm run lint`, `npm run format:check` | Passed. Tests, scripts and the API entry are included in the type checks.                                                                                                                                                                                                     |
+| `npm test`                                                  | **41 passed in four files**. Vitest exercised the engine, SDK, UI components and Express against a disposable replica set.                                                                                                                                                    |
+| `npm run test:e2e`                                          | **Four passed in Chromium** including the expanded store assertions at `8deb31e`. Registration, project creation, flag creation and enablement, rollout edits, playground, key issuance, live checkout and rollback ran against the built UI and local API.                   |
+| `npm run build`                                             | Vite, backend and SDK compiled. The main JavaScript asset measured about 106 kB gzip in the Vite report. The populated chart loads separately at about 117 kB gzip. These are build sizes. Network performance was not benchmarked.                                           |
+| Documentation                                               | Swagger Parser validated OpenAPI 3.0.3 with external resolution disabled. A local check found 34 operations, 81 resolved references and 105 valid local Markdown links across 13 files.                                                                                       |
+| Seed                                                        | Ran twice on a fresh isolated local development replica set. A database check found one user, one active store project, four flags, one key and five audit events.                                                                                                            |
+| Vercel entry                                                | Supertest verified health, readiness and unknown API routing through the default export. A separate production-mode app set a Secure HttpOnly host cookie. The local Vercel bundle passed all four Playwright tests.                                                          |
+
+### What was verified
+
+- The [engine suite](backend/tests/engine.test.ts) pins six hash vectors. For 100,000 consecutive user IDs with checkout and env-1 it observed 32,221 eligible at 32.25%, checked repeatability and tested monotonic growth. Cases also cover both rollout extremes, list priority, ordered false returns, invalid inputs and fallback.
+- The [integration suite](backend/tests/api.test.ts) uses real Mongoose reads, transactions and HTTP. Checks include duplicate creation, stale writes, history and audit counts, rollback to a new version, wrong-owner access, independent environments, optional rule storage, key scope and credential redaction. Two Express instances share revocation and login limits. The SDK uses a local socket for the live evaluation cases.
+- The [SDK suite](packages/sdk/tests/sdk.test.ts) uses controlled responses for success, HTTP and network errors, malformed decisions and timeouts. The [component tests](frontend/tests/ui.test.tsx) cover rule input, production cancellation, keyboard controls and recovery messages.
+- The [browser tests](e2e/release.spec.ts) also check a 375 × 812 viewport, keyboard navigation and Escape, production cancellation, signed-out navigation, project and environment switching and profile persistence after reload. The demo exercises all four flags and all three shopper contexts. The analytics view showed 12 decisions after three visits and 20 after two more. Screenshots in the README came from a local run with synthetic data.
+
+### Debugging and deployment checks
+
+1. The initial browser build exposed a missing Testing Library DOM peer. It is now a direct development dependency. Installed Chrome closed during two of the initial three tests. Using Playwright's matching headless Chromium build passed all three.
+2. A fourth test initially expected a standalone profile name. The accessible link includes an initial, name and email. The corrected assertion checks the full label and the saved value after reloading. The focused rerun passed, followed by a four-test pass.
+3. Expanded store coverage exposed trailing whitespace in the light theme class. Correcting the class preserved the exact assertion. Store visits now invalidate cached Development counters and discard inactive shop responses. The expanded suite passed.
+4. The initial local `@vercel/node` 42.0.2 build reported TS2550 for Array.at and Object.hasOwn. The builder set an ES2021 default before processing inherited options. After making the ES2023 target and NodeNext module explicit at the root, the Node 24 build completed without those diagnostics. A temporary launcher served the emitted function files outside the clone in place of the local listener. The same four browser tests passed with disposable MongoDB. A separate check accepted vercel.json against the [published schema](https://openapi.vercel.sh/vercel.json) after translating numeric exclusiveMinimum fields in the downloaded schema to equivalent draft-04 syntax. No project configuration was changed for the schema check.
+
+No live Vercel routing, remote GitHub Actions, Atlas deployment, cross-browser matrix, load test or coverage percentage is claimed. The local builder used the workstation platform. Hosted Linux packaging, forwarding, cold starts and access controls remain release checks.
+
+## Historical phase records
+
 ## Foundation checks on 21 December 2026
 
 Local environment used Node 24.6.0, npm 11.5.1, MongoDB 8.2.1 on an isolated temporary loopback instance, and installed Chrome in headless mode.
@@ -28,11 +61,11 @@ There is no automated coverage yet. The test commands intentionally return a non
 - **Testing Library, frontend/tests** — accessible dialogs, project switching, keyboard controls, session expiry, API errors, empty states, production confirmations and form validation.
 - **Playwright, e2e** — register and create a project, create and enable a flag, change rollout, evaluate synthetic users, issue a key, verify a live demo change, and restore an earlier version.
 
-## Isolation and execution
+## Current isolation and execution
 
-Use a disposable MongoDB instance and a unique database named flagship_test_<suffix> on loopback. Copy backend/.env.test.example to backend/.env.test locally and set a test-only secret. In test mode the API reads TEST_MONGODB_URI exclusively. The candidate must wire fixture setup, teardown and test servers before browser execution. Do not use the developer database, Atlas, or external services. Do not upload traces containing tokens.
+The [runner](scripts/verify.mjs) creates a temporary directory, random ports, test secret and a unique flagship_test_ database on loopback. It verifies the spawned mongod PID and storage path before initiating a replica set. It sets TEST_MONGODB_URI, clears MONGODB_URI for its children and stops the owned processes before removing its temporary directory. No local .env.test setup is needed. Never point tests at a developer database or Atlas. Do not upload traces containing tokens.
 
-Run `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run test:e2e` and `npm run build`. Install Chromium with `npx playwright install chromium` when browser cases are ready. Record actual failures and rerun counts, including skipped cases.
+Run `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run test:e2e` and `npm run build`. Install Playwright Chromium first with `npx playwright install chromium --only-shell`. Record actual failures and rerun counts, including skipped cases.
 
 ## Code0 1 and Phase 2 verification on 21 December 2026
 

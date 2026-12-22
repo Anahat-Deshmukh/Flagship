@@ -1,5 +1,7 @@
 # Flagship implementation plan
 
+**Current status** — Local MVP integration and verification are complete. The candidate reported all five activities complete and authorized continued development. The phase table preserves the original sequence. [Delivery checklist](../CHECKLIST.md) tracks remaining remote steps.
+
 The first release should let a developer protect a feature with one server-side call, pick a cohort, see the change in a real checkout, and restore a known version. The assessment has a 72-hour budget. Protect the time for verification and the five candidate-led activities.
 
 | Phase           | Work and dependency                                                                                                                                                                                                    | Acceptance gate                                                                                                                                                                                            |

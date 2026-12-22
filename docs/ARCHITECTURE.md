@@ -1,44 +1,65 @@
 # Architecture
 
-## Running foundation
-
-React handles the landing page and local preview. Changing a preview setting updates React state for that environment. Nothing is sent to a database. The lazy-loaded guide runs a TanStack Query readiness request. Vite forwards /api to Express during local development. The deployment plan uses a single origin and a Vercel Function.
-
-Express applies Helmet, an exact CORS origin, rate limits, a 32 KB JSON limit and a centralized error response. The health endpoint requires no database. Readiness pings MongoDB using a cached Mongoose connection. A failed first handshake releases the pending connection so another request can retry. Only the local entry point starts a listener.
-
-## Management API
-
-The composition root creates the database provider and Express app. The lazy provider binds all models to one connection and waits for the indexes. The [management store](../backend/src/storage/management.ts) implements the [contract](../backend/src/contracts/management.ts). Its public projections strip secret fields and return string IDs and ISO timestamps. Session middleware verifies the cookie and reloads the account before protected operations.
-
-The API mounts at /api/manage. Strict Zod parsing precedes service operations. The [project scope helpers](../backend/src/storage/scope.ts) enforce active ownership and environment membership. Release writes, history and audit use MongoDB transactions. See [database design](DATABASE.md) for consistency, index coverage and scaling limits.
-
-## Intended data flow
+Flagship has two independent trust boundaries. The console manages releases with a signed session. Applications evaluate a context with one environment credential. Both paths use the same [TypeScript engine](../backend/src/engine/evaluate.ts).
 
 ```mermaid
 flowchart LR
-    Web["React console"] -->|Cookie and origin check| Management["Management router"]
-    Server["Application server"] --> SDK["Node SDK"]
-    SDK -->|Scoped key| External["Evaluation router"]
-    Demo["Storefront"] --> Bridge["Restricted demo bridge"]
-    Bridge --> External
-    Management --> Services["Account and project services"]
-    Management --> Playground["Playground"]
-    Playground --> Engine["Pure evaluator"]
-    External --> Engine
-    Services --> Store["Mongoose repositories"]
-    Playground --> Store
-    External --> Store
-    Store --> DB[("MongoDB Atlas")]
+  Web[React console] -->|Cookie and JSON| M[Management routes]
+  M --> Guard[Session and owner checks]
+  Guard --> Release[Release services]
+  Guard --> Shop[Orbit Store bridge]
+  Shop --> SDK[Server SDK]
+  Client[Consumer server] --> SDK
+  SDK -->|Bearer key| E[Evaluation routes]
+  E --> Scope[Active key and parent lookup]
+  Scope --> Read[Scoped settings]
+  Release -->|Preview| Engine[Pure evaluator]
+  Read --> Engine
+  Read -->|Increment daily counters| DB[(MongoDB replica set)]
+  Release -->|Transactions| DB
+  Read --> DB
 ```
 
-## Evaluation boundary
+## Runtime
 
-The [engine contract](../backend/src/engine/contracts.ts) shares the public evaluation types with the server SDK. The management [preview route](API.md#preview-a-rollout) resolves the owner, active project, active flag and embedded environment before passing plain data to the [boolean evaluator](../backend/src/engine/evaluate.ts). The caller may simulate a different percentage. It cannot supply a flag key, replace the stored switch, or inject a different environment through the request body. Unsupported attribute rules fall back until Code0 activity 3. The external evaluation API remains pending.
+[api/index.ts](../api/index.ts) re-exports the Express app. [local.ts](../backend/src/local.ts) alone binds the local HTTP port. Environment parsing runs at startup. The first database request initializes a shared connection promise and waits for indexes. A failed initialization releases the connection and clears the promise for retry. Each warm instance has a pool of at most five connections with zero minimum and a 60-second idle timeout. Capacity planning must include simultaneous instances.
 
-The [rollout module](../backend/src/engine/rollout.ts) hashes the UTF-8 JSON array of flag key, stable environment ID and unmodified user ID using SHA-256. It reads the first eight digest bytes as an unsigned big-endian integer and reduces it modulo 10,000 before converting to Number. The environment label, release percentage and clock never affect the bucket. Distinct inputs can share a bucket. This predictable assignment is for rollout selection and must never authorize access.
+The frontend uses relative /api URLs. Vite proxies them locally and Vercel rewrites them in production. React Router loads the authenticated console, guide and feature screens on demand. Chart code loads only for a populated report. TanStack Query caches management reads for 30 seconds, invalidates after writes and clears the cache on sign-out or session expiry. Live store requests refresh Development counts. Flag search is debounced. Audit, history, flag and key pages use bounded queries.
 
-A percentage is valid if it is finite, in the inclusive range 0 to 100, and survives a round trip through integer hundredths. Bucket values strictly below the resulting threshold qualify. The same precision check runs in Zod, the active Mongoose configuration and the evaluator. History may hold an older value that cannot be reactivated. Changing the encoding or bucket algorithm would reassign users.
+## Change and recovery
 
-## Ownership and errors
+```mermaid
+sequenceDiagram
+  participant UI as Console
+  participant API as Express
+  participant DB as MongoDB
+  UI->>API: Edit or roll back with expected configuration version
+  API->>API: Validate origin, session, input and confirmation
+  API->>DB: Begin transaction and claim active owned project
+  API->>DB: Read flag and selected environment
+  opt Rollback
+    API->>DB: Load scoped target snapshot
+  end
+  alt Version conflict or invalid settings
+    API->>DB: Abort
+    API-->>UI: 409 and refresh
+  else Accepted
+    API->>DB: Save prior snapshot, increment version, append audit event
+    API->>DB: Commit
+    API-->>UI: New current configuration
+  end
+```
 
-Resolve the management identity server-side from a verified session. Every lookup must bind the actor and the relevant parent resources. Return the same 404 for a missing and an inaccessible resource. An external evaluator must derive its entire scope from the API key. Only validated primitive values may reach query filters. Return safe error codes and avoid logging bodies, cookies or authorization headers.
+The project release revision serializes related writes with archive and environment creation. Project edits, flag metadata and environment settings have separate public versions. A rollback keeps every previous version. The [database guide](DATABASE.md) describes uniqueness, transactional boundaries and migration limits.
+
+## Decision path
+
+[Rollout](../backend/src/engine/rollout.ts) hashes the UTF-8 JSON array of flag key, stable environment ID and exact user ID with SHA-256. It reads the first 64 bits as an unsigned big-endian integer and takes the remainder modulo 10,000. The threshold uses exact hundredths of a percent. A bucket of 1,250 misses 12.50% and qualifies at 12.51%. Increasing the percentage preserves all previously eligible users when other inputs are unchanged.
+
+The evaluator validates the snapshot first, then applies the switch, blocklist, allowlist, first matching rule and percentage in order. The [API contract](API.md) distinguishes branch selection from the returned boolean. A single preview validates once for up to 10,000 synthetic users. A real evaluation uses a project-scoped aggregation that projects only the requested environment and rejects oversized bulk results. Missing or ambiguous settings yield a safe default. There is no shared cache of private keys or flag decisions.
+
+## Measurements and failure modes
+
+Each real API request increments enabled and disabled counts for one UTC day with a single upsert. Counters contain no context attributes or user IDs. Analytics show the last 14 days and the TTL index expires daily rows after 30 days. TTL removal is asynchronous. Store visits count as actual API traffic, even though shoppers are synthetic. Simulations and fallbacks do not count. Counter failures log a generic warning and can undercount.
+
+The SDK uses bounded requests and rejects redirects. Boolean helpers return caller defaults on transport errors. The storefront instead uses the throwing method and surfaces an error or reconnection action. It always calls the configured origin in production. A protected preview or unreachable origin can prevent this server-to-server request. See [deployment checks](DEPLOYMENT.md).

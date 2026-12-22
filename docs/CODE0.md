@@ -1,5 +1,7 @@
 # Candidate-led Code0 checkpoints
 
+The candidate has reported completion of all five activities and requested no more checkpoint stops. These are the original assignments and acceptance criteria. See [the experience record](../CODE0_EXPERIENCE.md) for evidence and the independent follow-up. The instructions below describe the original workflow.
+
 Use [Frigga Code0](https://marketplace.visualstudio.com/items?itemName=frigga.code0) yourself in VS Code. These are task specifications, not a record of prompts. Write your own prompt, review the suggested changes and edit the working tree. Do not share .env files, credentials, customer data or private URI values. For each checkpoint, fill the relevant section in [CODE0_EXPERIENCE.md](../CODE0_EXPERIENCE.md) with what actually happened. Leave unknown items pending. Tell Codex which files changed so it can review, integrate and verify before moving on.
 
 ## 1. MongoDB schema design and indexing review — complete
@@ -31,7 +33,7 @@ Use [Frigga Code0](https://marketplace.visualstudio.com/items?itemName=frigga.co
 
 **Handoff.** Leave the two exported functions in backend/src/engine/rollout.ts. Run `npm run typecheck -w backend` with Node 24. In entry 2 of [the activity log](../CODE0_EXPERIENCE.md), include the prompt you actually used, assistance received, your changes, exact commands, outcomes and any unresolved edge cases. Leave formal test-suite creation for activity 5. Report completion so Codex can review and verify before the targeting checkpoint.
 
-## 3. Targeting validation and edge cases — current stop
+## 3. Targeting validation and edge cases — completion reported
 
 **Problem.** Ambiguous matching or unsafe input can unexpectedly include users.
 
@@ -43,7 +45,7 @@ Use [Frigga Code0](https://marketplace.visualstudio.com/items?itemName=frigga.co
 
 **Handoff.** Use Code0 directly for the parser, matcher and edge-case debugging. Leave the implementation in backend/src/engine/targeting.ts. Run `npm run typecheck -w backend` with Node 24 and record the actual prompt, suggestions, changes, sample results and remaining concerns in entry 3 of [the experience log](../CODE0_EXPERIENCE.md). Leave storage, API and evaluator wiring to the subsequent integration review. Keep formal test creation for Activity 5.
 
-## 4. API key authentication and resource isolation review — before accepting external access
+## 4. API key authentication and resource isolation review — completion reported
 
 **Problem.** An evaluation credential must never grant management privileges or cross projects.
 
@@ -51,7 +53,7 @@ Use [Frigga Code0](https://marketplace.visualstudio.com/items?itemName=frigga.co
 
 **Acceptance.** Check high-entropy generation, digest-only storage, safe prefixes, one-time display, rotation, revocation, archived resources, request limits and sanitized errors. Demonstrate rejected missing, malformed, revoked, expired-session and wrong-scope requests using isolated credentials. Verify both single and bulk endpoints, and probe cross-owner resource access. Never save raw keys in evidence.
 
-## 5. Automated test creation and debugging — after integration
+## 5. Automated test creation and debugging — completion reported
 
 **Problem.** Prove the release path works across the evaluator, HTTP layer, UI and demo.
 
